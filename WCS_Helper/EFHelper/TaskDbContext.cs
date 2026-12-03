@@ -172,6 +172,14 @@ namespace WCS_Helper.Mapper
             }
         }
 
+        // 外检首段派单查询失败时必须中止，不能把数据库异常当成“没有任务”继续派车。
+        public static TescorrespondsWms GetInspectionInboundTask(string wcsId, string wmsTaskId = null)
+        {
+            using var context = CreateDbContext();
+            return context.TescorrespondsWms.FirstOrDefault(t =>
+                t.WcsId == wcsId || (wmsTaskId != null && t.WmsTaskID == wmsTaskId));
+        }
+
         public static Aisles GetByWmsReferenceAsync(string WmsReference)
         {
             try

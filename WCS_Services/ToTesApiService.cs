@@ -9,6 +9,7 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using System.Threading;
 using WCS_Models;
 using WCS_Models.WMSModel;
 using System.ComponentModel;
@@ -41,6 +42,8 @@ namespace WCS_Services
         // nan_T 2026-11-09：TES 接口基址。apiserver 表无 TES 记录时取空串，避免静态字段 NRE 导致整个类型初始化失败；
         // 各调用点在 tesapiip 为空时返回“TES接口未配置”，不再抛 TypeInitializationException。
         static string tesapiip = (ApiServerCollection.DataList.FirstOrDefault(x => x.Name == "TES")?.IP ?? "").TrimEnd('/');
+
+        private static readonly SemaphoreSlim InspectionInboundGate = new SemaphoreSlim(1, 1);
 
         /// <summary>
         /// nan_T 2026-11-20：WMS 接口基址是否可用。
@@ -702,6 +705,7 @@ namespace WCS_Services
                 taskmodel2.requestID = wmstaskmodel.wmsId;
                 taskmodel2.clientCode = "WCS";
                 taskmodel2.podID = wmstaskmodel.podId;
+                //TODO 改layoutID
                 taskmodel2.layoutID = "600874436849041427";
                 taskmodel2.stationCode = wmstaskmodel.currentPosition;
                 taskmodel2.podFace = "3.14";//容器朝向
@@ -1216,15 +1220,6 @@ namespace WCS_Services
                 Directory.CreateDirectory(logPath);
             }
 
-            // 或者保留时间戳+Guid
-            string getWCSTaskID()
-            {
-                long timestamp = DateTimeOffset.Now.ToUnixTimeSeconds();
-                string guidPart = Guid.NewGuid().ToString("N").Substring(0, 4);
-                return $"WCS{timestamp}{guidPart}";
-            }
-
-
             void WriteLog(string message, bool isError = false)
             {
                 try
@@ -1242,8 +1237,12 @@ namespace WCS_Services
                 }
             }
 
+            await InspectionInboundGate.WaitAsync();
             try
             {
+                if (model == null || model.MessageID <= 0 || content?.Signal == null)
+                    throw new ArgumentException("50外检消息缺少有效的messageID、content或signal");
+
                 model.Content = content;
                 WriteLog("=== 开始处理 receiveTaskPallent ===");
                 WriteLog($"接收到消息: messageID={model.MessageID}, 检测设备号={content.RobotId}");
@@ -1251,14 +1250,32 @@ namespace WCS_Services
                 // 拿到对应的对象之后，我们就把这个对象中的wmsid,跟wms的类型一起拿到
                 if (content.Signal.ErrorCode == 0)
                 {
+                    if (string.IsNullOrWhiteSpace(content.StationCode) || string.IsNullOrWhiteSpace(content.Signal.BarCode))
+                        throw new ArgumentException("50外检消息缺少stationCode或托盘条码");
+                    if (content.Signal.SignalBody?.SizeCheck == null)
+                        throw new ArgumentException("50外检消息缺少signalBody.sizeCheck");
+
                     // nan_T 2026-10-30：按《WMS-WCS对接协议》构建托盘入库申请（POST /api/WMS/PalnoApply）
                     PalnoApplyModel taskmodel = new PalnoApplyModel
                     {
-                        WcsId = getWCSTaskID(),                 // WCS 流水号
+                        // 同一TES消息重发沿用同一流水号，重启后也能识别已派任务。
+                        WcsId = $"WCS{model.MessageID}",
                         Palno = content.Signal.BarCode          // 容器号
                     };
+                    TescorrespondsWms existingTask = TaskDbContext.GetInspectionInboundTask(taskmodel.WcsId);
+                    if (existingTask != null)
+                    {
+                        if (existingTask.Podid != taskmodel.Palno || string.IsNullOrWhiteSpace(existingTask.TesTaskID))
+                            throw new InvalidOperationException($"外检流水{taskmodel.WcsId}已有派单记录，状态={existingTask.Statu}，请核对TES任务后处理，不自动重复派单");
+                        WriteLog($"外检消息已处理，跳过重复派单: wcsId={existingTask.WcsId}, TES任务={existingTask.TesTaskID}");
+                        return;
+                    }
                     //WriteLog($"接收到消息: StationCode={content.StationCode}, WMSstationName={StationNameModelCollection.DataList.FirstOrDefault(x => x.TesCheckName == content.StationCode).WmsStationName} ,");
                     Stationstatus st = StationstatusCollection.DataList.FirstOrDefault(x => x.TesCheckName == content.StationCode && x.Status == "入库");
+                    if (st == null)
+                        throw new InvalidOperationException($"未找到入库站点: tescheckname={content.StationCode}, status=入库");
+                    if (string.IsNullOrWhiteSpace(st.WmsStationName))
+                        throw new InvalidOperationException($"外检站点{content.StationCode}未配置WMS申请点wmsstationname");
 
                     taskmodel.ApplyLocation = st.WmsStationName;//申请点（站点号）
 
@@ -1269,43 +1286,66 @@ namespace WCS_Services
                     WriteLog($"构建请求对象: wcsId={taskmodel.WcsId}, palno={taskmodel.Palno}, height={taskmodel.Height}");
 
                     PalnoApplyReturn wmsToWcsReturn = await GetPalnoApply(taskmodel);
-                    string tolocation = "";
                     if (wmsToWcsReturn == null || wmsToWcsReturn.msgType != "S")
                     {
-                        string msgText = wmsToWcsReturn?.msgText ?? "";
-                        WriteLog($"WMS托盘入库申请失败: {wmsToWcsReturn?.msgType} {msgText}", true);
-                        if (msgText.Contains("存在未完成的任务,不能再次请求入库"))
-                        {
-                            return;
-                        }
-                        else
-                        {
-                            if (content.RobotId == "6006")
-                            {
-                                tolocation = "6005";
-                            }
-                            else if (content.RobotId == "6003")
-                            {
-                                tolocation = "6002";
-                            }
-                            else if (content.RobotId == "6009")
-                            {
-                                tolocation = "6008";
-                            }
-                            ConveSendMessCollection.Add(new ConveSendMess
-                            {
-                                MessType = "TO",
-                                PLCIP = "172.18.18.20",
-                                FromLocation = content.RobotId,
-                                ToLocation = tolocation,
-                                StUintID = content.Signal.BarCode,
-                                StUnitHeight = "",
-                                StUnitWeight = "",
-                                CanWrite = "01",
-                            });
-                        }
+                        throw new InvalidOperationException($"WMS托盘入库申请失败: {wmsToWcsReturn?.msgType} {wmsToWcsReturn?.msgText}");
+                    }
+
+                    if (string.IsNullOrWhiteSpace(wmsToWcsReturn.WmsId) || string.IsNullOrWhiteSpace(wmsToWcsReturn.ToLocation))
+                        throw new InvalidOperationException("WMS入库申请成功回执缺少WmsId或ToLocation，无法创建首段搬运任务");
+                    if (!string.IsNullOrWhiteSpace(wmsToWcsReturn.WcsId) && wmsToWcsReturn.WcsId != taskmodel.WcsId)
+                        throw new InvalidOperationException($"WMS入库申请回执WcsId不匹配: 请求={taskmodel.WcsId}, 回执={wmsToWcsReturn.WcsId}");
+
+                    existingTask = TaskDbContext.GetInspectionInboundTask(taskmodel.WcsId, wmsToWcsReturn.WmsId);
+                    if (existingTask != null)
+                    {
+                        if (existingTask.Podid != taskmodel.Palno || string.IsNullOrWhiteSpace(existingTask.TesTaskID))
+                            throw new InvalidOperationException($"WMS任务{wmsToWcsReturn.WmsId}已有派单记录，状态={existingTask.Statu}，请核对TES任务后处理，不自动重复派单");
+                        WriteLog($"WMS任务已派单，跳过重复创建: WMS任务={existingTask.WmsTaskID}, TES任务={existingTask.TesTaskID}");
                         return;
                     }
+
+                    Aisles aisle = AislesCollection.DataList.FirstOrDefault(x => x.WmsReference == wmsToWcsReturn.ToLocation);
+                    if (aisle == null || string.IsNullOrWhiteSpace(aisle.AislesName))
+                        throw new InvalidOperationException($"WMS通道{wmsToWcsReturn.ToLocation}未配置有效的Aisles.WmsReference→AislesName映射");
+
+                    // 业务起点使用外检上报的TES站点；TES接口仍按托盘当前位置取货。
+                    TescorrespondsWms inboundTask = new TescorrespondsWms
+                    {
+                        WcsId = taskmodel.WcsId,
+                        WmsTaskID = wmsToWcsReturn.WmsId,
+                        TesTaskID = "",
+                        WmsTaskType = "入库任务",
+                        CurrentPosition = content.StationCode,
+                        TargetLocation = aisle.AislesName,
+                        Podid = taskmodel.Palno,
+                        Statu = "首段任务创建中",
+                        CreationTime = DateTimeHelper.CnNow
+                    };
+                    // 先持久化派单记录；TES超时或结果无法保存时，重发消息不盲目再次派车。
+                    if (TaskDbContext.InsertDataAsync(inboundTask) <= 0)
+                        throw new InvalidOperationException("保存入库首段派单记录失败，未调用TES创建任务");
+
+                    newMoveTaskModel tesModel = new newMoveTaskModel
+                    {
+                        wmsId = inboundTask.WmsTaskID,
+                        podId = inboundTask.Podid,
+                        currentPosition = inboundTask.CurrentPosition,
+                        desPosition = inboundTask.TargetLocation,
+                        wmsTaskMessType = "01",
+                        priority = 3
+                    };
+                    WriteLog($"创建入库首段任务: wcsId={inboundTask.WcsId}, WMS任务={inboundTask.WmsTaskID}, 托盘={inboundTask.Podid}, TES起点={inboundTask.CurrentPosition}, WMS通道={wmsToWcsReturn.ToLocation}, TES通道={inboundTask.TargetLocation}");
+                    TaskReqsonModel tesResult = CreateMoveTask(tesModel,
+                        new DesExt { Unload = 0 }, new TaskExt { AutoToRest = 0 });
+                    if (tesResult == null || tesResult.returnCode != 0 || tesResult.data == null || tesResult.data.taskID <= 0)
+                        throw new InvalidOperationException($"TES首段任务未确认创建成功: {tesResult?.returnMsg} {tesResult?.returnUserMsg}；已保留派单记录，请核对TES后处理");
+
+                    inboundTask.TesTaskID = tesResult.data.taskID.ToString();
+                    inboundTask.Statu = "待执行";
+                    if (TaskDbContext.UpdateStatusAsync(inboundTask) <= 0)
+                        throw new InvalidOperationException($"TES首段任务{inboundTask.TesTaskID}已创建，但任务关联保存失败，请核对后补录，不要重复派单");
+                    WriteLog($"入库首段任务创建并保存成功: wcsId={inboundTask.WcsId}, WMS任务={inboundTask.WmsTaskID}, TES任务={inboundTask.TesTaskID}");
                     TaskDbContext.DeleteEmptyPodIDApply(taskmodel.Palno);//成功后删除
                     return;
                 }
@@ -1334,7 +1374,7 @@ namespace WCS_Services
                 {
                     string errorDetail = "空引用异常 - ";
                     if (content == null) errorDetail += "model.content 为null";
-                    else if (content.Signal.BarCode == null) errorDetail += "content.Signal.BarCode托盘号 为null";
+                    else if (content.Signal?.BarCode == null) errorDetail += "content.Signal.BarCode托盘号 为null";
                     else errorDetail += nullEx.Message;
 
                     WriteLog($"{errorDetail}{Environment.NewLine}堆栈跟踪: {nullEx.StackTrace}", true);
@@ -1370,6 +1410,10 @@ namespace WCS_Services
                     WriteLog(errorMessage, true);
                     throw new Exception($"处理任务时发生错误: {ex.Message}", ex);
                 }
+            }
+            finally
+            {
+                InspectionInboundGate.Release();
             }
         }
 

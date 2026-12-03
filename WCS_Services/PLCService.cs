@@ -385,9 +385,9 @@ namespace WCS_Services
                                 if (MessageType == "ET")
                                 {
                                     string status = "";
-                                    if (FromLocation == "6005") status = "F1-RETURN-02";
-                                    else if (FromLocation == "6002") status = "F1-RETURN-01";
-                                    else if (FromLocation == "6008") status = "F1-RETURN-03";
+                                    if (FromLocation == "6006") status = "F1-RETURN-02";
+                                    else if (FromLocation == "6003") status = "F1-RETURN-01";
+                                    //else if (FromLocation == "6008") status = "F1-RETURN-03";
                                     ToTesApiService.releaseStation(status);
                                     SaveLogText($"{_ConveInfo.PLCSymbol}:Recv—DB5", $"ET命令：站点{FromLocation}");
                                 }

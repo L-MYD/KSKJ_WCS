@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <!-- 表现层同时依赖接口层与实现层，面向接口编程 -->
+    <ProjectReference Include="..\WCS_Common\WCS_Common.csproj" />
     <ProjectReference Include="..\WCS_IServices\WCS_IServices.csproj" />
     <ProjectReference Include="..\WCS_Helper\WCS_Helper.csproj" />
     <ProjectReference Include="..\WCS_Model\WCS_Model.csproj" />

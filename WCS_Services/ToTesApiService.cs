@@ -1475,100 +1475,21 @@ namespace WCS_Services
             }
         }
 
-        /// <summary>
-        /// 修改AGV站点的流向
-        /// </summary>
-        public async Task UpdateStationOperation(MessageType61 content)
+        /// <summary>接收 TES 的 61 号流向通知，先落库，再同步 GetStationFlow 使用的内存快照。</summary>
+        public Task UpdateStationOperation(MessageType61 content)
         {
-            // 初始化日志路径
-            string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
-            if (!Directory.Exists(logPath))
-            {
-                Directory.CreateDirectory(logPath);
-            }
+            if (content == null || string.IsNullOrWhiteSpace(content.StationCode))
+                throw new ArgumentException("缺少有效的 content.stationCode");
+            if (content.Status != 11 && content.Status != 12 && content.Status != 1)
+                throw new ArgumentException($"不支持的站点流向: {content.Status}，仅支持11出库、12入库、1禁用");
 
-            void WriteLog(string message, bool isError = false)
-            {
-                try
-                {
-                    string logFilePath = Path.Combine(logPath, "UpdateStationOperation_log.txt");
-                    string logMessage = $"[{DateTimeHelper.CnNow:yyyy-MM-dd HH:mm:ss}] {(isError ? "错误" : "信息")}: {message}{Environment.NewLine}";
-                    // nan_T 2026-09-09：不再写 *_log.txt，API 日志统一落 logs 表（来源=API/接口日志）；
-                    // 用完全限定名避免被本类内部嵌套的同名 LogHelper 类遮蔽
-                    WCS_Helper.LogHelper.Api(logFilePath, logMessage);
-                    Console.WriteLine(logMessage);
-                }
-                catch (Exception logEx)
-                {
-                    Console.WriteLine($"写入日志失败: {logEx.Message}");
-                }
-            }
-
-            // 记录接口参数
-            string requestJson = JsonConvert.SerializeObject(content);
-            var httpRequestLog = new LogModel
-            {
-                UserType = "http",
-                LogType = "HTTP Request",
-                Level = "Info",
-                Message = "调用WMS API - 修改AGV站点的流向",
-                Module = "ToTesApiService",
-                Operation = "UpdateStationOperation",
-                Details = $"消息接口: GetMessageType61\n完整请求参数JSON:\n{requestJson}",
-                UserId = "System",
-                IpAddress = "System",
-                CreateTime = DateTimeHelper.CnNow,
-                IsArchived = "False"
-            };
-            LogsDbContext.Insert(httpRequestLog);
-
-            string status = "";
-            if(content.status==12)
-            {
-                status = "入库";
-            }
-            else if (content.status == 11)
-            {
-                status = "出库";
-            }
-            Stationstatus stationstatus = StationstatusCollection.DataList.Find(x => x.TesCheckName == content.stationCode && x.Status == status);
-            if(stationstatus == null)
-            {
-                stationstatus = StationstatusCollection.DataList.Find(x => x.StationCode == content.stationCode && x.Status == status);
-            }
-            switch (content.status)
-            {
-                case 12: //入库流向
-                    status = "入库";
-                    
-                    ConveSendMessCollection.Add(new ConveSendMess
-                    {
-                        MessType = "IM",
-                        FromLocation = stationstatus.TesCheckName,
-                        ToLocation = stationstatus.TesCheckName,
-                    });
-                    break;
-                case 11://出库流向
-                    status = "出库";
-                    ConveSendMessCollection.Add(new ConveSendMess
-                    {
-                        MessType = "OM",
-                        FromLocation = stationstatus.TesCheckName,
-                        ToLocation = stationstatus.TesCheckName,
-                    });
-                    break;
-                case 1: //禁用
-                    status = "禁用";
-                    break;
-            }
-            WriteLog($"原始参数：{stationstatus.Status},更新参数{status}");
-            stationstatus.Status = status;
-            int count = TaskDbContext.UpdateStationstatusAsync(stationstatus);
-            if (count > 0)
-            {
-                WriteLog($"更新成功");
-            }
-
+            string stationCode = content.StationCode.Trim();
+            string status = content.Status.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            StationstatusCollection.UpdateFlow(stationCode, status);
+            WCS_Helper.LogHelper.Api(nameof(UpdateStationOperation),
+                $"TES站点流向已同步到数据库和快照: TES站点={stationCode}, 流向={status}, " +
+                $"切换状态={content.OperationStatus}, 交互状态={content.InteractiveStatus}");
+            return Task.CompletedTask;
         }
 
         /// <summary>

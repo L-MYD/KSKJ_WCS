@@ -239,43 +239,48 @@ namespace WCS_Api.Controllers
         /// <summary>
         /// 站点流向消息messageType=61
         /// </summary>
-        /// <param name="jsonInput"></param>
+        /// <param name="request">TES消息头及站点流向内容。</param>
         /// <returns></returns>
         [HttpPost("GetMessageType61")]
-        public async Task<IActionResult> GetMessageType61([FromBody] JObject jsonInput)
+        [InterfaceMessageLog("TES", "request")]
+        public async Task<IActionResult> GetMessageType61([FromBody] MessageType61Request request)
         {
+            // 本控制器没有[ApiController]，需要显式拦截JSON绑定和DTO校验错误。
+            if (!ModelState.IsValid)
+            {
+                var errors = ModelState.Values.SelectMany(value => value.Errors)
+                    .Select(error => string.IsNullOrEmpty(error.ErrorMessage)
+                        ? "请求JSON格式或字段类型错误" : error.ErrorMessage);
+                return BadRequest(ToWcsPublicReturnValue.Error(string.Join("; ", errors)));
+            }
+            if (request == null)
+                return BadRequest(ToWcsPublicReturnValue.Error("请求体不能为空"));
+            if (request.MessageType == null)
+                return BadRequest(ToWcsPublicReturnValue.Error("缺少 messageType 字段"));
+            if (request.MessageType != 61)
+                return BadRequest(ToWcsPublicReturnValue.Error($"不支持的消息类型: {request.MessageType}"));
+            if (request.Content == null)
+                return BadRequest(ToWcsPublicReturnValue.Error("缺少 content 字段"));
+
             try
             {
-                if (jsonInput == null)
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("请求体不能为空"));
-                }
-
-                if (!jsonInput.TryGetValue("messageType", out var messageTypeToken))
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 messageType 字段"));
-                }
-
-                // 4. 验证content结构
-                if (!jsonInput.TryGetValue("content", out var contentToken))
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 content 字段"));
-                }
-
-                if (messageTypeToken.ToString() == "61")
-                {
-                    // 直接反序列化为目标参数对象
-                    ToWcsPublicParameters parm = jsonInput.ToObject<ToWcsPublicParameters>();
-                    MessageType61 content = contentToken.ToObject<MessageType61>();
-                    //await service.UpdateStationOperation(content);
-                    return Ok(ToWcsPublicReturnValue.Success("succ"));
-                }
-
-                return BadRequest(ToWcsPublicReturnValue.Error($"不支持的消息类型: {messageTypeToken}"));
+                //修改快照和数据库信息
+                await service.UpdateStationOperation(request.Content);
+                return Ok(ToWcsPublicReturnValue.Success("succ"));
             }
-            catch (JsonException jsonEx)
+            catch (ArgumentException ex)
             {
-                return BadRequest(ToWcsPublicReturnValue.Error($"JSON解析错误: {jsonEx.Message}"));
+                return BadRequest(ToWcsPublicReturnValue.Error(ex.Message));
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return BadRequest(ToWcsPublicReturnValue.Error(ex.Message));
+            }
+            catch (Exception ex)
+            {
+                WCS_Helper.LogHelper.Error(nameof(TESApiController), nameof(GetMessageType61),
+                    "TES站点流向更新失败", ex);
+                return StatusCode(500, ToWcsPublicReturnValue.Error("站点流向更新失败，请重试并检查服务日志"));
             }
         }
 

@@ -24,29 +24,6 @@ namespace WCS_Models.TESModel
         public int occupyStatus { get; set; }
     }
 
-    public class MessageType61
-    {
-        /// <summary>
-        /// 站点编号
-        /// </summary>
-        public string stationCode { get; set; }
-
-        /// <summary>
-        /// 站点状态 出入库流向- 11 出库- 12 入库- 1 禁用
-        /// </summary>
-        public int status {  get; set; }
-
-        /// <summary>
-        /// 切换状态：- 0 切换完成- 1 切换中
-        /// </summary>
-        public int operationStatus { get; set; }
-
-        /// <summary>
-        /// 站点交互状态- 1上料就绪- 2下料就绪- 3上料完成- 4下料完成- 0非外部接驳站点该值为0
-        /// </summary>
-        public int interactiveStatus { get; set; }
-    }
-
     public class MessageType72
     {
         /// <summary>

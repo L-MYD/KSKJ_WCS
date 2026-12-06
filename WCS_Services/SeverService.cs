@@ -706,6 +706,27 @@ namespace WCS_Services
         static readonly object _Locker = new object();// 用于初始化期间的线程安全锁对象
         static readonly object _DataLocker = new object();// 用于操作数据期间的线程安全锁对象
 
+        /// <summary>串行保存流向，数据库成功后再同步快照，避免失败或并发回调造成两者不一致。</summary>
+        public static void UpdateFlow(string stationCode, string status)
+        {
+            lock (_Locker)
+            {
+                var snapshots = Initialization();
+                var saved = TaskDbContext.SaveStationFlow(stationCode, status);
+                var matches = snapshots.Where(s => s.StationCode == saved.StationCode).ToList();
+                if (matches.Count == 0)
+                {
+                    // 服务启动后新配置的站点也应出现在 GetStationFlow 的快照中。
+                    _DataList = new List<Stationstatus>(snapshots) { saved };
+                }
+                else
+                {
+                    foreach (var snapshot in matches)
+                        snapshot.Status = saved.Status;
+                }
+            }
+        }
+
         static List<Stationstatus> Initialization()
         {
             // 使用锁以确保初始化期间的线程安全性

@@ -598,6 +598,22 @@ namespace WCS_Helper.Mapper
             }
         }
 
+        /// <summary>保存 TES 上报的流向；重复通知仍返回数据库中的站点，以便修复内存快照。</summary>
+        public static Stationstatus SaveStationFlow(string stationCode, string status)
+        {
+            using var context = CreateDbContext();
+            // 优先匹配站点编码，兼容 TES 使用入库检查点编码上报；不以旧状态作为查询条件。
+            var station = context.Stationstatus.SingleOrDefault(s => s.StationCode == stationCode)
+                ?? context.Stationstatus.SingleOrDefault(s => s.TesCheckName == stationCode);
+            if (station == null)
+                throw new KeyNotFoundException($"未配置TES站点或检查点: {stationCode}");
+
+            station.Status = status;
+            // SaveChanges 返回 0 可能只是流向未变化；数据库异常必须向上传递，不能回复成功。
+            context.SaveChanges();
+            return station;
+        }
+
         public static int UpdateStationstatusAsync(Stationstatus aps)
         {
             try

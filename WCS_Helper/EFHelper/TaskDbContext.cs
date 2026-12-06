@@ -180,6 +180,78 @@ namespace WCS_Helper.Mapper
                 t.WcsId == wcsId || (wmsTaskId != null && t.WmsTaskID == wmsTaskId));
         }
 
+        /// <summary>派单时从数据库读取拣选口的占用状态，按 WMS 站点编码匹配。</summary>
+        public static List<Stationstatus> GetSortingStationStatuses(string[] stationNames)
+        {
+            using var context = CreateDbContext();
+            return context.Stationstatus.Where(s => stationNames.Contains(s.WmsStationName)).ToList();
+        }
+
+        /// <summary>按 WMS 任务号查询已落库任务，包括尚未回填 TES 任务号的记录。</summary>
+        public static TescorrespondsWms GetSortingTaskByWmsId(string wmsId)
+        {
+            using var context = CreateDbContext();
+            return context.TescorrespondsWms.FirstOrDefault(t => t.WmsTaskID == wmsId);
+        }
+
+        public static int UpdateSortingTaskState(TescorrespondsWms task)
+        {
+            using var context = CreateDbContext();
+            // 并发到达的旧开始/失败回调不能把已经落库的完成状态覆盖掉。
+            return context.TescorrespondsWms.Where(t => t.WcsId == task.WcsId
+                    && t.TesTaskID == task.TesTaskID && t.Statu != "到达拣选点"
+                    && t.Statu != "输送机出库完成" && t.Statu != "托盘入库完毕")
+                .ExecuteUpdate(setters => setters.SetProperty(t => t.Statu, task.Statu));
+        }
+
+        // 同一完成通知重发只重报WMS，不重复改变站点；站点和任务状态在同一事务内保存。
+        public static string CompleteSortingStationTask(TescorrespondsWms task, string stationCode,
+            bool occupy, string completedStatus)
+        {
+            using var context = CreateDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var station = context.Stationstatus.Single(s => s.StationCode == stationCode);
+            var storedTask = context.TescorrespondsWms.Single(t => t.WcsId == task.WcsId);
+            string previousStatus = station.Status;
+            // 回库分段时同一 WcsId 会换 TES 任务号。只允许当前一段的完成消息更新站点。
+            if (storedTask.TesTaskID != task.TesTaskID)
+                throw new InvalidOperationException("站点完成消息与当前TES任务号不一致");
+            if (storedTask.Statu == completedStatus && storedTask.TargetLocation != task.TargetLocation)
+                throw new InvalidOperationException("重复完成通知的实际目标与已完成记录不一致");
+
+            // 完成状态已经保存时保留站点现状，避免重投消息使已释放的站点重新占用。
+            if (storedTask.Statu != completedStatus)
+            {
+                if (occupy)
+                {
+                    station.Status = "占用";
+                }
+                else
+                {
+                    // 回库期间若另一个托盘已经到站，旧托盘回库完成不能释放新托盘的站点。
+                    var latestArrival = context.TescorrespondsWms
+                        .Where(t => t.TargetLocation == stationCode
+                            && ((t.WmsTaskType == "拣选出库任务" && t.Statu == "到达拣选点")
+                                || (t.WmsTaskType == "紧急出库任务" && t.Statu == "输送机出库完成")))
+                        .OrderByDescending(t => t.CompletionTime).ThenByDescending(t => t.id)
+                        .FirstOrDefault();
+                    if ((latestArrival == null || latestArrival.Podid == task.Podid) && station.Status == "占用")
+                        station.Status = "空闲";
+                }
+                storedTask.Statu = completedStatus;
+                storedTask.TargetLocation = task.TargetLocation;
+                storedTask.CompletionTime = DateTimeHelper.CnNow;
+                context.SaveChanges();
+            }
+            transaction.Commit();
+            // 事务提交后记录数据库里的实际状态，重复回调或保留新占用时也能看出前后状态。
+            WCS_Helper.LogHelper.Api(nameof(CompleteSortingStationTask),
+                $"处理拣选站点完成回调: WmsId={task.WmsTaskID}, WcsId={task.WcsId}, TES任务={task.TesTaskID}, " +
+                $"托盘={task.Podid}, WMS站点={station.WmsStationName}, TES站点={stationCode}, " +
+                $"任务状态={completedStatus}, 站点状态={previousStatus} → {station.Status}");
+            return station.Status;
+        }
+
         public static Aisles GetByWmsReferenceAsync(string WmsReference)
         {
             try

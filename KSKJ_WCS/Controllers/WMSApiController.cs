@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using WCS_Models.WMSModel;
 using WCS_Services;
+using WCS_Api.Filters;
 
 namespace WCS_Api.Controllers
 {
@@ -37,6 +38,7 @@ namespace WCS_Api.Controllers
         /// <param name="tasklist">任务列表</param>
         /// <returns>每条任务的处理结果</returns>
         [HttpPost("WMSTaskDis")]
+        [InterfaceMessageLog("WMS", "tasklist")]
         public async Task<IActionResult> WMSTaskDis([FromBody] List<WMSTaskDisModel> tasklist)
         {
             try
@@ -151,6 +153,7 @@ namespace WCS_Api.Controllers
         /// </summary>
         /// <param name="model">站点释放请求（StationCode 必填）</param>
         [HttpPost("StationRelease")]
+        [InterfaceMessageLog("WMS", "model")]
         public IActionResult StationRelease([FromBody] StationReleaseModel model)
         {
             try
@@ -206,6 +209,7 @@ namespace WCS_Api.Controllers
         /// </summary>
         /// <param name="model">站点编码集合（可空）</param>
         [HttpPost("GetStationFlow")]
+        [InterfaceMessageLog("WMS", "model")]
         public IActionResult GetStationFlow([FromBody] StationFlowQueryModel model)
         {
             try

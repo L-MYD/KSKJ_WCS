@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json;
 
 namespace WCS_Models.WMSModel
 {
@@ -33,6 +34,13 @@ namespace WCS_Models.WMSModel
         /// WCS 申请时生成的唯一流水号
         /// </summary>
         public string WcsId { get; set; }
+
+        /// <summary>
+        /// Statu 为 FJ 时填写实际到达的 WMS 拣选站点（OUT04～OUT07）。
+        /// 其他状态该字段为空，序列化时省略。
+        /// </summary>
+        [JsonProperty("Port", NullValueHandling = NullValueHandling.Ignore)]
+        public string Port { get; set; }
     }
 
     /// <summary>

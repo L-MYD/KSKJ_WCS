@@ -114,6 +114,8 @@ namespace WCS_Services
         {
             if (trw == null || string.IsNullOrEmpty(trw.TargetLocation))
                 return false;
+            if (trw.WmsTaskType == SortingStationService.PickingTaskType)
+                return true;
             return StationNameModelCollection.DataList.Any(x => x.TesStationName == trw.TargetLocation);
         }
 
@@ -122,7 +124,9 @@ namespace WCS_Services
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
-        public static TaskReqsonModel CreateMoveTask(newMoveTaskModel model, DesExt desExt, TaskExt tempte)
+        /// <param name="enqueueOnFailure">是否把 HTTP 或网络异常的请求写入后台重试队列。</param>
+        public static TaskReqsonModel CreateMoveTask(newMoveTaskModel model, DesExt desExt, TaskExt tempte,
+            bool enqueueOnFailure = true)
         {
             // 初始化日志路径
             string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
@@ -149,6 +153,7 @@ namespace WCS_Services
             // nan_T 2026-09-09：请求地址与报文在 try 外声明，catch 中失败时可直接落重发表
             string serviceAddress = null;
             string strJson = null;
+            string requestId = null;
             try
             {
                 // nan_T 2026-11-09：本地/未配置 TES 时直接返回明确失败，避免 WebRequest 抛出不透明异常
@@ -169,6 +174,8 @@ namespace WCS_Services
                 taskmodel.PodID = model.podId;
                 taskmodel.Destination = model.desPosition;
                 taskmodel.SrcType = 1;
+                // 沿用 TES 搬运模型自动生成的请求号，BizID 保持模型的默认值 null。
+                requestId = taskmodel.RequestID;
                 //taskmodel.DesExt = new DesExt();
                 //TaskExt tempte = new TaskExt();
                 //tempte.AutoToRest = 1;
@@ -187,7 +194,8 @@ namespace WCS_Services
                     Message = "调用TES创建搬运任务API",
                     Module = "ToTesApiService",
                     Operation = "CreateMoveTask",
-                    Details = $"请求路径: {serviceAddress}\n完整请求参数JSON:\n{requestJson}",
+                    Details = $"请求路径: {serviceAddress}\nWmsId: {model.wmsId}, 托盘: {model.podId}, RequestID: {requestId}" +
+                        $"\n完整请求参数JSON:\n{requestJson}",
                     UserId = "System",
                     IpAddress = "System",
                     CreateTime = DateTimeHelper.CnNow,
@@ -219,26 +227,37 @@ namespace WCS_Services
                 StreamReader reader = new StreamReader(response.GetResponseStream(), Encoding.GetEncoding(encoding));
                 string retString = reader.ReadToEnd();
 
-                // 记录HTTP响应
-                var httpResponseLog = new LogModel
+                TaskReqsonModel result = null;
+                try
                 {
-                    UserType = "http",
-                    LogType = "HTTP Response",
-                    Level = "Info",
-                    Message = "TES创建搬运任务API响应",
-                    Module = "ToTesApiService",
-                    Operation = "CreateMoveTask",
-                    Details = $"响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
-                    UserId = "System",
-                    IpAddress = "System",
-                    CreateTime = DateTimeHelper.CnNow,
-                    IsArchived = "False"
-                };
-                LogsDbContext.Insert(httpResponseLog);
+                    result = JsonConvert.DeserializeObject<TaskReqsonModel>(retString);
+                    return result;
+                }
+                finally
+                {
+                    // HTTP 请求成功时，TES 仍可能返回业务错误。列表显示结果，详情保留原始报文。
+                    // 即使 JSON 反序列化失败，也记录 TES 返回的原文。
+                    bool created = result?.returnCode == 0 && result.data?.taskID > 0;
+                    string resultMessage = result == null
+                        ? "响应为空或无法解析"
+                        : $"returnCode={result.returnCode}，{result.returnUserMsg ?? result.returnMsg}，taskID={result.data?.taskID.ToString() ?? "无"}";
 
-                // 将JSON字符串反序列化为TaskReqsonModel对象
-                TaskReqsonModel result = JsonConvert.DeserializeObject<TaskReqsonModel>(retString);
-                return result;
+                    LogsDbContext.Insert(new LogModel
+                    {
+                        UserType = "http",
+                        LogType = "HTTP Response",
+                        Level = created ? "Info" : "Error",
+                        Message = $"TES创建搬运任务API响应（WmsId={model.wmsId}）{resultMessage}",
+                        Module = nameof(ToTesApiService),
+                        Operation = nameof(CreateMoveTask),
+                        Details = $"WmsId: {model.wmsId}, 托盘: {model.podId}, RequestID: {requestId}" +
+                            $"\n响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
+                        UserId = "System",
+                        IpAddress = "System",
+                        CreateTime = DateTimeHelper.CnNow,
+                        IsArchived = "False"
+                    });
+                }
             }
             catch (WebException webEx) when (webEx.Response is HttpWebResponse httpResponse)
             {
@@ -273,10 +292,11 @@ namespace WCS_Services
                     UserType = "http",
                     LogType = "HTTP Error Response",
                     Level = "Error",
-                    Message = "TES创建搬运任务API错误响应",
+                    Message = $"TES创建搬运任务API错误响应（WmsId={model?.wmsId}）HTTP {(int)httpResponse.StatusCode}",
                     Module = "ToTesApiService",
                     Operation = "CreateMoveTask",
-                    Details = $"HTTP状态码: {(int)httpResponse.StatusCode}\n错误响应内容: {errorContent}",
+                    Details = $"WmsId: {model?.wmsId}, 托盘: {model?.podId}, RequestID: {requestId}" +
+                        $"\nHTTP状态码: {(int)httpResponse.StatusCode}\n错误响应内容: {errorContent}",
                     UserId = "System",
                     IpAddress = "System",
                     CreateTime = DateTimeHelper.CnNow,
@@ -285,8 +305,9 @@ namespace WCS_Services
                 LogsDbContext.Insert(errorResponseLog);
 
                 // nan_T 2026-09-09：HTTP 错误响应，请求落 retry_messages 表由后台自动重发（不再只写 txt）
-                RetryRecorder.EnqueueApi(serviceAddress, strJson, model?.podId, "CreateMoveTask",
-                    $"HTTP {(int)httpResponse.StatusCode} {httpResponse.StatusCode}: {errorContent}");
+                if (enqueueOnFailure)
+                    RetryRecorder.EnqueueApi(serviceAddress, strJson, model?.podId, "CreateMoveTask",
+                        $"HTTP {(int)httpResponse.StatusCode} {httpResponse.StatusCode}: {errorContent}");
 
                 return new TaskReqsonModel
                 {
@@ -303,10 +324,11 @@ namespace WCS_Services
                     UserType = "http",
                     LogType = "HTTP Error",
                     Level = "Error",
-                    Message = "TES创建搬运任务API系统异常",
+                    Message = $"TES创建搬运任务API系统异常（WmsId={model?.wmsId}）{ex.Message}",
                     Module = "ToTesApiService",
                     Operation = "CreateMoveTask",
-                    Details = $"异常信息: {ex.Message}\n堆栈跟踪: {ex.StackTrace}",
+                    Details = $"WmsId: {model?.wmsId}, 托盘: {model?.podId}, RequestID: {requestId}" +
+                        $"\n异常信息: {ex.Message}\n堆栈跟踪: {ex.StackTrace}",
                     UserId = "System",
                     IpAddress = "System",
                     CreateTime = DateTimeHelper.CnNow,
@@ -315,8 +337,9 @@ namespace WCS_Services
                 LogsDbContext.Insert(errorLog);
 
                 // nan_T 2026-09-09：网络/系统异常（连接超时、对端不可达等），请求落 retry_messages 表由后台自动重发
-                RetryRecorder.EnqueueApi(serviceAddress, strJson, model?.podId, "CreateMoveTask",
-                    $"系统异常: {ex.Message}");
+                if (enqueueOnFailure)
+                    RetryRecorder.EnqueueApi(serviceAddress, strJson, model?.podId, "CreateMoveTask",
+                        $"系统异常: {ex.Message}");
 
                 // nan_T 2026-11-09：区分网络不可达（本地环境无 TES）与其它系统异常，给调用方明确信号
                 bool isNetworkError = ex is System.Net.WebException ||
@@ -352,6 +375,7 @@ namespace WCS_Services
                 WriteLog("=== 开始处理 receiveTask ===");
                 WriteLog($"接收到消息: messageID={model.MessageID}, taskID={content.TaskID}");
 
+                // 按 TES 任务号关联本地记录。缺少映射时返回异常，等映射可用后再处理回调。
                 WriteLog("开始查询数据库任务映射...");
                 TescorrespondsWms trw = TaskDbContext.GetByTesTaskIdAsync(content.TaskID.ToString());
 
@@ -362,6 +386,15 @@ namespace WCS_Services
                 }
 
                 WriteLog($"数据库查询成功: WmsTaskID={trw.WmsTaskID}, WmsTaskType={trw.WmsTaskType}");
+
+                // 拣选站点任务仅处理 TES 的开始、完成和失败消息。
+                bool managedSortingTask = SortingStationService.IsManagedTask(trw);
+                if (managedSortingTask && content.Status != 2 && content.Status != 4 && content.Status != 5)
+                    return;
+                // 完成后的延迟开始/失败消息不能覆盖终态，否则重复完成会重新占用已释放站点。
+                if (managedSortingTask && content.Status != 4 &&
+                    (trw.Statu == "到达拣选点" || trw.Statu == "输送机出库完成" || trw.Statu == "托盘入库完毕"))
+                    return;
 
                 // nan_T 2026-10-30：按《WMS-WCS对接协议》构建任务完成上报请求（POST /api/WMS/WCSTaskFinish）
                 WCSTaskFinishModel taskmodel = new WCSTaskFinishModel
@@ -389,13 +422,28 @@ namespace WCS_Services
                         }
                         break;
                     case 4: // 任务完成
-                        if (IsOutTask(trw))
+                        if (trw.WmsTaskType == SortingStationService.PickingTaskType)
+                        {
+                            // 优先用 TES 回报的站点编码或节点查实际站点，无法映射时沿用派单目标。
+                            // 本地保存 TES 站点编码，FJ 的 port 回传对应的 WMS 站点编码。
+                            var actualStation = SortingStationService.FindStation(content.DesStationCodes)
+                                ?? SortingStationService.FindStation(content.DesNodeID)
+                                ?? SortingStationService.FindStation(trw.TargetLocation)
+                                ?? throw new InvalidOperationException("拣选完成任务缺少OUT04～OUT07实际目标映射");
+                            trw.TargetLocation = actualStation.TesStationName;
+                            taskmodel.Statu = "FJ";
+                            taskmodel.Port = actualStation.WmsStationName;
+                            trw.Statu = "到达拣选点";
+                            WriteLog($"任务状态: 到达拣选点 (4 → FJ)，实际目标 port={taskmodel.Port}");
+                        }
+                        else if (IsOutTask(trw))
                         {
                             taskmodel.Statu = "FO";
                             trw.Statu = "输送机出库完成";
                             WriteLog("任务状态: 输送机出库完成 (4 → FO)");
                         }
-                        else if (AislesCollection.DataList.FirstOrDefault(x => x.AislesName == trw.TargetLocation) != null)
+                        else if (AislesCollection.DataList.FirstOrDefault(x => x.AislesName == trw.TargetLocation) !=
+                                 null)
                         {
                             taskmodel.Statu = "IF";
                             trw.Statu = "通道请求深度";
@@ -426,19 +474,27 @@ namespace WCS_Services
                             // nan_T 2026-10-30：协议未定义其它异常状态，不上报 WMS，仅更新本地状态
                             trw.Statu = "其它异常";
                             WriteLog($"任务状态: 其它异常，异常代码：{content.ErrorCode}，异常内容：{content.ErrorReason}", true);
-                            int reupdateError = TaskDbContext.UpdateStatusAsync(new TescorrespondsWms
+                            var errorTask = new TescorrespondsWms
                             {
                                 TesTaskID = content.TaskID.ToString(),
                                 Statu = trw.Statu,
                                 CompletionTime = DateTimeHelper.CnNow,
                                 TargetLocation = trw.TargetLocation,
                                 WcsId = trw.WcsId
-                            });
+                            };
+                            int reupdateError = managedSortingTask
+                                ? TaskDbContext.UpdateSortingTaskState(errorTask)
+                                : TaskDbContext.UpdateStatusAsync(errorTask);
                             WriteLog($"数据库更新结果: {reupdateError} 条记录受影响");
                             return;
                         }
                         break;
                 }
+
+                // 收到拣选或紧急出库完成时占用目标站点，回库收到最终货位完成 PF 时释放起点。
+                // 先保存站点状态再向 WMS 回报，到通道的 IF 继续走申请具体货位流程。
+                bool sortingStationCompleted = content.Status == 4 && managedSortingTask
+                    && SortingStationService.ApplyCompletion(trw, taskmodel);
 
                 // ★★★ 判断是否需要缓存回调（避免在HTTP响应返回前转发） ★★★
                 if (CallbackCache.IsPending(trw.WmsTaskID))
@@ -509,11 +565,13 @@ namespace WCS_Services
                         WcsId = trw.WcsId
                     };
 
-                    int reupdate = TaskDbContext.UpdateStatusAsync(tcm);
+                    int reupdate = sortingStationCompleted ? 1 : managedSortingTask
+                        ? TaskDbContext.UpdateSortingTaskState(tcm) : TaskDbContext.UpdateStatusAsync(tcm);
                     WriteLog($"数据库更新结果: {reupdate} 条记录受影响");
 
                     Stationstatus stationstatus = StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == tcm.TargetLocation);
-                    if (taskmodel.Statu == "PF" || taskmodel.Statu == "FO")
+                    // 拣选口由任务完成回调维护，旧的 PLC 清位流程继续处理其他站点。
+                    if (!managedSortingTask && (taskmodel.Statu == "PF" || taskmodel.Statu == "FO"))
                     {
                         if (stationstatus != null)
                         {
@@ -1811,7 +1869,8 @@ namespace WCS_Services
                                     Message = "WMS API响应 - 接收任务状态更新",
                                     Module = "ToTesApiService",
                                     Operation = "GetWmsreceiveTask",
-                                    Details = $"响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
+                                    Details = $"WmsId: {model.WmsId}, WcsId: {model.WcsId}, 托盘: {model.Palno}, 上报状态: {model.Statu}" +
+                                        $"\n响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
                                     UserId = "System",
                                     IpAddress = "System",
                                     CreateTime = DateTimeHelper.CnNow,
@@ -1826,6 +1885,7 @@ namespace WCS_Services
                         else
                         {
                             // 非200状态码，准备重试
+                            RecordWmsErrorResponse(response, nameof(GetWmsreceiveTask), model.WcsId, model.WmsId);
                             WriteLog($"收到非200状态码: {(int)response.StatusCode}，准备重试", true);
 
                             // 如果已达最大重试次数，则抛出异常
@@ -1844,6 +1904,11 @@ namespace WCS_Services
                 catch (WebException webEx)
                 {
                     // 处理网络异常
+                    if (webEx.Response is HttpWebResponse errorResponse)
+                    {
+                        using (errorResponse)
+                            RecordWmsErrorResponse(errorResponse, nameof(GetWmsreceiveTask), model.WcsId, model.WmsId);
+                    }
                     WriteLog($"网络请求异常: {webEx.Message}", true);
 
                     // 如果已达最大重试次数，则抛出异常
@@ -1994,7 +2059,8 @@ namespace WCS_Services
                                     Message = "WMS API响应 - 托盘入库申请",
                                     Module = "ToTesApiService",
                                     Operation = "GetPalnoApply",
-                                    Details = $"响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
+                                    Details = $"WcsId: {model.WcsId}, 托盘: {model.Palno}, 申请点: {model.ApplyLocation}" +
+                                        $"\n响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
                                     UserId = "System",
                                     IpAddress = "System",
                                     CreateTime = DateTimeHelper.CnNow,
@@ -2009,6 +2075,7 @@ namespace WCS_Services
                         else
                         {
                             // 非200状态码，准备重试
+                            RecordWmsErrorResponse(response, nameof(GetPalnoApply), model.WcsId);
                             WriteLog($"收到非200状态码: {(int)response.StatusCode}，准备重试", true);
 
                             // 如果已达最大重试次数，则抛出异常
@@ -2027,6 +2094,11 @@ namespace WCS_Services
                 catch (WebException webEx)
                 {
                     // 处理网络异常
+                    if (webEx.Response is HttpWebResponse errorResponse)
+                    {
+                        using (errorResponse)
+                            RecordWmsErrorResponse(errorResponse, nameof(GetPalnoApply), model.WcsId);
+                    }
                     WriteLog($"网络请求异常: {webEx.Message}", true);
 
                     // 如果已达最大重试次数，则抛出异常
@@ -2050,6 +2122,43 @@ namespace WCS_Services
 
             // 理论上不会执行到这里，因为要么成功返回，要么抛出异常
             throw new Exception("未知错误：重试逻辑异常");
+        }
+
+        /// <summary>保存 WMS 错误响应，读取日志正文失败时保留原有重试流程。</summary>
+        /// <param name="wcsId">关联原请求日志的 WCS 流水号。</param>
+        /// <param name="wmsId">任务回报的 WMS 任务号。托盘入库申请尚未分配该任务号。</param>
+        private static void RecordWmsErrorResponse(HttpWebResponse response, string operation, string wcsId, string wmsId = null)
+        {
+            string body = string.Empty;
+            try
+            {
+                using var stream = response.GetResponseStream();
+                if (stream != null)
+                {
+                    using var reader = new StreamReader(stream, Encoding.UTF8);
+                    body = reader.ReadToEnd();
+                }
+            }
+            catch (Exception ex)
+            {
+                body = $"读取响应正文失败: {ex.Message}";
+            }
+
+            LogsDbContext.Insert(new LogModel
+            {
+                UserType = "http",
+                LogType = "HTTP Error Response",
+                Level = "Error",
+                Message = "WMS API错误响应",
+                Module = nameof(ToTesApiService),
+                Operation = operation,
+                Details = $"请求路径: {response.ResponseUri}\nWcsId: {wcsId}, WmsId: {wmsId}" +
+                    $"\n响应状态码: {(int)response.StatusCode}\n完整响应内容:\n{body}",
+                UserId = "System",
+                IpAddress = "System",
+                CreateTime = DateTimeHelper.CnNow,
+                IsArchived = "False"
+            });
         }
 
         /// <summary>
@@ -2763,6 +2872,9 @@ namespace WCS_Services
         /// <returns></returns>
         public async Task GetStationMess(MessageType60 model)
         {
+            // 四个拣选站点按任务完成维护；站点通知不触发旧PLC清位指令。
+            if (SortingStationService.FindStation(model?.stationCode) != null)
+                return;
             if (model.occupyStatus == 3)
             {
                 Stationstatus stationstatus = StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == model.stationCode);

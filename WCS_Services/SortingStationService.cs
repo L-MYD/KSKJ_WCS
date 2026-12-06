@@ -1,0 +1,217 @@
+using WCS_Common.Helper;
+using WCS_Helper;
+using WCS_Helper.Mapper;
+using WCS_Models.SqlModel;
+using WCS_Models.TESModel;
+using WCS_Models.WCSModel;
+using WCS_Models.WMSModel;
+
+namespace WCS_Services
+{
+    /// <summary>四个拣选站点：选择目标时不预占，TES完成时占用，回库完成时释放。</summary>
+    public static class SortingStationService
+    {
+        public const string PickingTaskType = "拣选出库任务";
+        private static readonly string[] StationNames = { "OUT04", "OUT05", "OUT06", "OUT07" };
+        // 串行处理判重、选站、落库和派单，避免并发收到同一 WmsId 时创建多条 TES 任务。
+        private static readonly object DispatchLock = new object();
+        private static readonly object StateLock = new object();
+        private static int nextStation;
+
+        /// <summary>WMS 同时传 SORTING_OUT 和 IfPicking=1 时，由 WCS 分配拣选站点。</summary>
+        public static bool IsPicking(WMSTaskDisModel model) =>
+            model?.ToLocation == "SORTING_OUT" && model.IfPicking == "1";
+
+        public static bool IsWmsStation(string name) => StationNames.Contains(name);
+
+        public static StationNameModel FindStation(string code) => string.IsNullOrWhiteSpace(code) ? null
+            : StationNameModelCollection.DataList.SingleOrDefault(s => IsWmsStation(s.WmsStationName)
+                && (s.WmsStationName == code || s.TesStationName == code));
+
+        /// <summary>接管拣选出库、目标为拣选站的紧急出库，以及从拣选站出发的回库。</summary>
+        public static bool Handles(WMSTaskDisModel model) => model != null &&
+            (model.ToLocation == "SORTING_OUT"
+                || (model.TaskType == "04" && (IsWmsStation(model.ToLocation) || FindStation(model.ToLocation) != null))
+                || (model.TaskType == "03" && (IsWmsStation(model.FromLocation) || FindStation(model.FromLocation) != null)));
+
+        public static bool IsManagedTask(TescorrespondsWms task) => task != null &&
+            (task.WmsTaskType == PickingTaskType
+                || (task.WmsTaskType == "紧急出库任务" && FindStation(task.TargetLocation) != null)
+                || (task.WmsTaskType == "回库任务" && FindStation(task.CurrentPosition) != null));
+
+        /// <summary>根据数据库中的站点状态优先轮询空闲站点，选站时不写占用状态。</summary>
+        private static StationNameModel SelectStation()
+        {
+            var statuses = TaskDbContext.GetSortingStationStatuses(StationNames);
+            var candidates = StationNames.Select(name =>
+            {
+                var mapping = StationNameModelCollection.DataList.SingleOrDefault(s => s.WmsStationName == name);
+                var status = statuses.SingleOrDefault(s => s.WmsStationName == name);
+                if (mapping == null || string.IsNullOrWhiteSpace(mapping.TesStationName)
+                    || status == null || status.StationCode != mapping.TesStationName)
+                    throw new InvalidOperationException($"{name}的StationName与stationstatus映射缺失或不一致");
+                return (mapping, status);
+            }).ToArray();
+            if (candidates.Select(c => c.mapping.TesStationName).Distinct().Count() != StationNames.Length)
+                throw new InvalidOperationException("OUT04～OUT07必须映射到四个不同的TES站点");
+
+            // 先从空闲站点按轮询顺序选。四站都占用时仍指定一个站点，交给 TES 排队。
+            foreach (bool preferFree in new[] { true, false })
+            {
+                for (int offset = 0; offset < StationNames.Length; offset++)
+                {
+                    int index = (nextStation + offset) % StationNames.Length;
+                    string state = candidates[index].status.Status;
+                    bool usable = IsFree(state) || (!preferFree && state == "占用");
+                    if (!usable) continue;
+                    nextStation = (index + 1) % StationNames.Length;
+                    return candidates[index].mapping;
+                }
+            }
+            throw new InvalidOperationException("OUT04～OUT07没有启用的出库站点，请核对stationstatus.status");
+        }
+
+        // 已部署的站点可能仍保存旧的“出库”值，读到时按空闲处理。
+        private static bool IsFree(string status) => status == "空闲" || status == "出库";
+
+        private static string ResolveSource(string code)
+        {
+            var station = StationNameModelCollection.DataList.FirstOrDefault(s => s.WmsStationName == code);
+            if (station != null) return station.TesStationName;
+            return StoragelocationCollection.DataList.FirstOrDefault(s => s.Wmsreference == code)?.Location ?? code;
+        }
+
+        /// <summary>保存 WMS 任务及映射后的起终点，TES 确认后回填任务号。</summary>
+        public static WcsReturn CreateTask(WMSTaskDisModel model)
+        {
+            lock (DispatchLock)
+            {
+                try
+                {
+                    if (string.IsNullOrWhiteSpace(model.WmsId) || string.IsNullOrWhiteSpace(model.Palno)
+                        || string.IsNullOrWhiteSpace(model.FromLocation))
+                        throw new ArgumentException("拣选站点任务缺少WmsId、Palno或FromLocation");
+                    bool picking = IsPicking(model);
+                    if (model.ToLocation == "SORTING_OUT" && !picking)
+                        throw new ArgumentException("SORTING_OUT必须同时传IfPicking=1");
+
+                    bool returning = !picking && model.TaskType == "03";
+                    string type = picking ? PickingTaskType : returning ? "回库任务" : "紧急出库任务";
+                    string source = ResolveSource(model.FromLocation);
+                    if (returning && (FindStation(model.FromLocation) == null
+                        || string.IsNullOrWhiteSpace(FindStation(model.FromLocation).TesStationName)))
+                        throw new InvalidOperationException($"回库起点{model.FromLocation}缺少有效TES站点映射");
+                    // 同一个 WmsId 沿用已落库的任务。参数一致时根据 TES 任务号返回 S 或 E，参数冲突返回 F。
+                    var existing = TaskDbContext.GetSortingTaskByWmsId(model.WmsId);
+                    if (existing != null)
+                    {
+                        bool same = existing.Podid == model.Palno && existing.CurrentPosition == source
+                            && existing.WmsTaskType == type;
+                        if (!picking)
+                        {
+                            string requestedTarget = returning ? ResolveReturnTarget(model.ToLocation) : FindStation(model.ToLocation)?.TesStationName;
+                            same = same && existing.TargetLocation == requestedTarget;
+                        }
+                        if (!same) return Result(model, "F", "相同WmsId对应的托盘、起点、任务类型或目标不一致");
+                        return string.IsNullOrWhiteSpace(existing.TesTaskID)
+                            ? Result(model, "E", "任务已落库但TES创建结果待核对，不重复派单")
+                            : Result(model, "S", "成功");
+                    }
+
+                    // 紧急出库使用 WMS 指定的站点，回库的目标由通道或货位字典转换。
+                    var targetStation = returning ? null : picking ? SelectStation() : FindStation(model.ToLocation);
+                    string target = returning ? ResolveReturnTarget(model.ToLocation) : targetStation?.TesStationName;
+                    if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(target))
+                        throw new InvalidOperationException("拣选站点任务的TES起点或目标映射为空");
+                    string stationStatus = null;
+                    if (targetStation != null)
+                    {
+                        var status = TaskDbContext.GetSortingStationStatuses(StationNames)
+                            .SingleOrDefault(s => s.WmsStationName == targetStation.WmsStationName);
+                        if (status == null || status.StationCode != target ||
+                            (!IsFree(status.Status) && status.Status != "占用"))
+                            throw new InvalidOperationException($"{targetStation.WmsStationName}未配置为有效出库站点");
+                        stationStatus = status.Status;
+                    }
+
+                    // 先保存 WCS 任务，拿到 TES 成功响应后再回填 TES 任务号。
+                    var task = new TescorrespondsWms
+                    {
+                        WcsId = "WCS" + Guid.NewGuid().ToString("N"), WmsTaskID = model.WmsId,
+                        TesTaskID = "", WmsTaskType = type, CurrentPosition = source,
+                        TargetLocation = target, Podid = model.Palno,
+                        Statu = "任务创建中", CreationTime = DateTimeHelper.CnNow
+                    };
+                    if (TaskDbContext.InsertDataAsync(task) <= 0)
+                        throw new InvalidOperationException("任务落库失败，未向TES派单");
+
+                    // 先记录选站结果，TES 拒绝派单时也能对照 WMS 地址和实际发送的 TES 地址。
+                    LogHelper.Api(nameof(CreateTask),
+                        $"拣选站点任务已落库: 类型={type}, WmsId={task.WmsTaskID}, WcsId={task.WcsId}, 托盘={task.Podid}, " +
+                        $"WMS起点={model.FromLocation}, TES起点={source}, WMS请求目标={model.ToLocation}, " +
+                        $"WMS实际目标={targetStation?.WmsStationName ?? model.ToLocation}, TES目标={target}, 目标站点状态={stationStatus ?? "不适用"}");
+
+                    // 回通道时保留托盘，等 WMS 返回具体货位后再执行下一段。
+                    bool aisleTarget = returning && AislesCollection.DataList.Any(a => a.AislesName == target);
+                    // 沿用普通搬运的 TES 请求号。创建结果待核对时保留原任务，避免后台重发造成重复搬运。
+                    var response = ToTesApiService.CreateMoveTask(new newMoveTaskModel
+                    {
+                        wmsId = task.WmsTaskID, podId = task.Podid, currentPosition = source,
+                        desPosition = target, wmsTaskMessType = model.TaskType,
+                        priority = int.TryParse(model.Num, out int priority) ? priority : 3
+                    }, new DesExt { Unload = aisleTarget ? 0 : 1 },
+                        new TaskExt { AutoToRest = aisleTarget ? 0 : 1 },
+                        enqueueOnFailure: false);
+                    if (response == null || response.returnCode != 0 || response.data == null || response.data.taskID <= 0)
+                    {
+                        task.Statu = "派单结果待核对";
+                        TaskDbContext.UpdateSortingTaskState(task);
+                        return Result(model, "E", $"TES任务未确认创建成功，请核对已落库任务：{response?.returnMsg} {response?.returnUserMsg}");
+                    }
+
+                    task.TesTaskID = response.data.taskID.ToString(); task.Statu = "待执行";
+                    if (TaskDbContext.UpdateStatusAsync(task) <= 0)
+                        throw new InvalidOperationException($"TES任务{task.TesTaskID}已创建，保存关联失败，请核对，不要重复派单");
+                    LogHelper.Api("SortingStation", $"任务已下发，未预占站点：WmsId={task.WmsTaskID}, TES任务={task.TesTaskID}, 目标={targetStation?.WmsStationName ?? model.ToLocation}, TES目标={target}");
+                    return Result(model, "S", "成功");
+                }
+                catch (Exception ex) { return Result(model, "E", ex.Message); }
+            }
+        }
+
+        private static string ResolveReturnTarget(string code)
+        {
+            string target = AislesCollection.DataList.FirstOrDefault(a => a.WmsReference == code)?.AislesName
+                ?? StoragelocationCollection.DataList.FirstOrDefault(s => s.Wmsreference == code)?.Location;
+            if (string.IsNullOrWhiteSpace(target))
+                throw new InvalidOperationException($"回库目标{code}未配置通道或货位映射");
+            return target;
+        }
+
+        /// <summary>根据 TES 完成事件维护站点状态，回库只在最终货位完成时释放。</summary>
+        public static bool ApplyCompletion(TescorrespondsWms task, WCSTaskFinishModel report)
+        {
+            StationNameModel station = null;
+            bool occupy = false;
+            if (task.WmsTaskType == PickingTaskType || task.WmsTaskType == "紧急出库任务")
+            {
+                station = FindStation(task.TargetLocation); occupy = true;
+            }
+            else if (task.WmsTaskType == "回库任务" && report.Statu == "PF")
+                station = FindStation(task.CurrentPosition);
+            if (station == null) return false;
+
+            // 数据库事务提交后，再用实际落库的状态同步站点缓存。
+            lock (StateLock)
+            {
+                string status = TaskDbContext.CompleteSortingStationTask(task, station.TesStationName, occupy, task.Statu);
+                foreach (var cached in StationstatusCollection.DataList.Where(s => s.StationCode == station.TesStationName))
+                    cached.Status = status;
+            }
+            return true;
+        }
+
+        private static WcsReturn Result(WMSTaskDisModel model, string type, string text) =>
+            new WcsReturn { WmsId = model?.WmsId, msgType = type, msgText = text };
+    }
+}

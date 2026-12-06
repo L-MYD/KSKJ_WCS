@@ -72,6 +72,12 @@ namespace WCS_Services
 
             try
             {
+                if (model == null)
+                    return new WcsReturn { msgType = "F", msgText = "任务不能为空" };
+                // 拣选站任务先进入专用派单流程，按 WmsId 判重并返回逐条处理结果。
+                if (SortingStationService.Handles(model))
+                    return SortingStationService.CreateTask(model);
+
                 // 检查是否已存在相同的任务（使用数据库唯一约束更可靠）
                 TescorrespondsWms tescorrespondsWms = TaskDbContext.GetByWmsTaskIdAsync(model.WmsId);
                 if (tescorrespondsWms != null)
@@ -346,13 +352,24 @@ namespace WCS_Services
                     return new WcsReturn { msgType = "F", msgText = $"TES站点释放失败: {msg}", WmsId = model.WmsId };
                 }
 
-                // 3. 清除本地站点占用状态（应急出库口恢复为出库方向）
+                // 3. 清除本地站点占用状态
                 Stationstatus localStation = StationstatusCollection.DataList
                     .FirstOrDefault(x => x.StationCode == tesStationCode || x.WmsStationName == wmsStation);
                 if (localStation != null && localStation.Status == "占用")
                 {
-                    localStation.Status = "出库";
-                    TaskDbContext.UpdateStationstatusAsync(localStation);
+                    // TES 确认释放成功后，四个拣选口的本地状态写回“空闲”。
+                    bool sortingStation = SortingStationService.IsWmsStation(localStation.WmsStationName)
+                        || SortingStationService.IsWmsStation(wmsStation)
+                        || SortingStationService.FindStation(tesStationCode) != null;
+                    localStation.Status = sortingStation ? "空闲" : "出库";
+                    int updated = TaskDbContext.UpdateStationstatusAsync(localStation);
+                    if (sortingStation)
+                    {
+                        LogHelper.Api(nameof(releaseStation),
+                            $"紧急出库站点释放: WmsId={model.WmsId}, WMS站点={localStation.WmsStationName}, " +
+                            $"TES站点={tesStationCode}, 站点状态=占用 → 空闲, 数据库更新行数={updated}",
+                            isError: updated <= 0);
+                    }
                 }
 
                 LogsDbContext.Insert(new LogModel
@@ -416,7 +433,9 @@ namespace WCS_Services
                         WmsStationName = x.WmsStationName,
                         TesStationName = nameModel?.TesStationName,
                         TesCheckName = string.IsNullOrEmpty(x.TesCheckName) ? nameModel?.TesCheckName : x.TesCheckName,
-                        Flow = x.Status
+                        // 查询时将拣选口历史状态“出库”按“空闲”返回给 WMS。
+                        Flow = SortingStationService.IsWmsStation(x.WmsStationName) && x.Status == "出库"
+                            ? "空闲" : x.Status
                     };
                 }).ToList();
 

@@ -11,6 +11,7 @@ using WCS_Models.SqlModel;
 using WCS_Helper;
 using WCS_Models.WMSModel;
 using System.Reflection.Metadata;
+using WCS_Api.Filters;
 
 namespace WCS_Api.Controllers
 {
@@ -27,6 +28,7 @@ namespace WCS_Api.Controllers
         /// <param name="jsonInput">JSON输入</param>
         /// <returns>处理结果</returns>
         [HttpPost("GetMessageType10")]
+        [InterfaceMessageLog("TES", "jsonInput")]
         public async Task<IActionResult> GetMessageType10([FromBody] JObject jsonInput)
         {
             try
@@ -91,6 +93,7 @@ namespace WCS_Api.Controllers
         /// <param name="jsonInput"></param>
         /// <returns></returns>
         [HttpPost("GetMessageType50")]
+        [InterfaceMessageLog("TES", "jsonInput")]
         public async Task<IActionResult> GetMessageType50([FromBody] JObject jsonInput)
         {
             try
@@ -327,6 +330,7 @@ namespace WCS_Api.Controllers
         /// <param name="jsonInput"></param>
         /// <returns></returns>
         [HttpPost("GetMessageType60")]
+        [InterfaceMessageLog("TES", "jsonInput")]
         public async Task<IActionResult> GetmessageType60([FromBody] JObject jsonInput)
         {
             try

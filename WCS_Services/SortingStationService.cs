@@ -39,7 +39,7 @@ namespace WCS_Services
                 || (task.WmsTaskType == "紧急出库任务" && FindStation(task.TargetLocation) != null)
                 || (task.WmsTaskType == "回库任务" && FindStation(task.CurrentPosition) != null));
 
-        /// <summary>根据数据库中的站点状态优先轮询空闲站点，选站时不写占用状态。</summary>
+        /// <summary>按固定顺序优先选择空闲站点，无空闲站点时轮询已占用站点。</summary>
         private static StationNameModel SelectStation()
         {
             var statuses = TaskDbContext.GetSortingStationStatuses(StationNames);
@@ -55,18 +55,21 @@ namespace WCS_Services
             if (candidates.Select(c => c.mapping.TesStationName).Distinct().Count() != StationNames.Length)
                 throw new InvalidOperationException("OUT04～OUT07必须映射到四个不同的TES站点");
 
-            // 先从空闲站点按轮询顺序选。四站都占用时仍指定一个站点，交给 TES 排队。
-            foreach (bool preferFree in new[] { true, false })
+            // 每次从 OUT04 开始查找空闲站点，回库释放后即可重新获得优先权。
+            for (int index = 0; index < candidates.Length; index++)
             {
-                for (int offset = 0; offset < StationNames.Length; offset++)
-                {
-                    int index = (nextStation + offset) % StationNames.Length;
-                    string state = candidates[index].status.Status;
-                    bool usable = IsFree(state) || (!preferFree && state == "占用");
-                    if (!usable) continue;
-                    nextStation = (index + 1) % StationNames.Length;
-                    return candidates[index].mapping;
-                }
+                if (!IsFree(candidates[index].status.Status)) continue;
+                nextStation = (index + 1) % candidates.Length;
+                return candidates[index].mapping;
+            }
+
+            // 没有空闲站点时，从上次分配的下一站开始轮询占用站点，交给 TES 排队。
+            for (int offset = 0; offset < candidates.Length; offset++)
+            {
+                int index = (nextStation + offset) % candidates.Length;
+                if (candidates[index].status.Status != "占用") continue;
+                nextStation = (index + 1) % candidates.Length;
+                return candidates[index].mapping;
             }
             throw new InvalidOperationException("OUT04～OUT07没有启用的出库站点，请核对stationstatus.status");
         }

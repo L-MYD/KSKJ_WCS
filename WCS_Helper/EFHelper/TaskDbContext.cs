@@ -194,13 +194,74 @@ namespace WCS_Helper.Mapper
             return context.TescorrespondsWms.FirstOrDefault(t => t.WmsTaskID == wmsId);
         }
 
+        public static Stationstatus SaveSortingTaskWithReservation(TescorrespondsWms task,
+            string stationCode, string expectedStatus)
+        {
+            using var context = CreateDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var station = context.Stationstatus.Single(s => s.StationCode == stationCode);
+            if (station.Status != expectedStatus)
+                throw new InvalidOperationException("站点状态已变化，请重新下发任务");
+            if (context.TescorrespondsWms.Any(t => t.WmsTaskID == task.WmsTaskID))
+                throw new InvalidOperationException("WMS任务已存在，请核对原任务");
+            if (station.Status == "空闲" || station.Status == "出库")
+                station.Status = "预占";
+            else if (station.Status != "预占" && station.Status != "占用")
+                throw new InvalidOperationException("站点未启用出库，不能预占");
+            context.TescorrespondsWms.Add(task);
+            context.SaveChanges();
+            transaction.Commit();
+            return station;
+        }
+
+        private static bool HasPendingSortingArrival(WcsDbContext context, string stationCode, string excludedWcsId)
+        {
+            return context.TescorrespondsWms.Any(t => t.TargetLocation == stationCode && t.WcsId != excludedWcsId
+                && (t.WmsTaskType == "拣选出库任务" || t.WmsTaskType == "紧急出库任务")
+                && t.Statu != "到达拣选点" && t.Statu != "输送机出库完成" && t.Statu != "已取消");
+        }
+
+        public static Stationstatus ReleaseSortingStation(string stationCode)
+        {
+            using var context = CreateDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var station = context.Stationstatus.Single(s => s.StationCode == stationCode);
+            if (station.Status == "占用" || station.Status == "预占")
+            {
+                station.Status = HasPendingSortingArrival(context, stationCode, null) ? "预占" : "空闲";
+                context.SaveChanges();
+            }
+            transaction.Commit();
+            return station;
+        }
+
+        public static Stationstatus CancelSortingTask(TescorrespondsWms task)
+        {
+            using var context = CreateDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var station = context.Stationstatus.Single(s => s.StationCode == task.TargetLocation);
+            var storedTask = context.TescorrespondsWms.Single(t => t.WcsId == task.WcsId);
+            if (storedTask.TesTaskID != task.TesTaskID)
+                throw new InvalidOperationException("取消通知与当前TES任务号不一致");
+            if (storedTask.Statu != "到达拣选点" && storedTask.Statu != "输送机出库完成")
+            {
+                storedTask.Statu = "已取消";
+                storedTask.CompletionTime = DateTimeHelper.CnNow;
+                if (station.Status == "预占")
+                    station.Status = HasPendingSortingArrival(context, station.StationCode, task.WcsId) ? "预占" : "空闲";
+                context.SaveChanges();
+            }
+            transaction.Commit();
+            return station;
+        }
+
         public static int UpdateSortingTaskState(TescorrespondsWms task)
         {
             using var context = CreateDbContext();
             // 并发到达的旧开始/失败回调不能把已经落库的完成状态覆盖掉。
             return context.TescorrespondsWms.Where(t => t.WcsId == task.WcsId
                     && t.TesTaskID == task.TesTaskID && t.Statu != "到达拣选点"
-                    && t.Statu != "输送机出库完成" && t.Statu != "托盘入库完毕")
+                    && t.Statu != "输送机出库完成" && t.Statu != "托盘入库完毕" && t.Statu != "已取消")
                 .ExecuteUpdate(setters => setters.SetProperty(t => t.Statu, task.Statu));
         }
 
@@ -224,6 +285,13 @@ namespace WCS_Helper.Mapper
             {
                 if (occupy)
                 {
+                    if (storedTask.TargetLocation != stationCode)
+                    {
+                        var original = context.Stationstatus.SingleOrDefault(s => s.StationCode == storedTask.TargetLocation);
+                        if (original?.Status == "预占"
+                            && !HasPendingSortingArrival(context, original.StationCode, task.WcsId))
+                            original.Status = "空闲";
+                    }
                     station.Status = "占用";
                 }
                 else
@@ -236,7 +304,7 @@ namespace WCS_Helper.Mapper
                         .OrderByDescending(t => t.CompletionTime).ThenByDescending(t => t.id)
                         .FirstOrDefault();
                     if ((latestArrival == null || latestArrival.Podid == task.Podid) && station.Status == "占用")
-                        station.Status = "空闲";
+                        station.Status = HasPendingSortingArrival(context, stationCode, task.WcsId) ? "预占" : "空闲";
                 }
                 storedTask.Statu = completedStatus;
                 storedTask.TargetLocation = task.TargetLocation;
@@ -602,15 +670,19 @@ namespace WCS_Helper.Mapper
         public static Stationstatus SaveStationFlow(string stationCode, string status)
         {
             using var context = CreateDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
             // 优先匹配站点编码，兼容 TES 使用入库检查点编码上报；不以旧状态作为查询条件。
             var station = context.Stationstatus.SingleOrDefault(s => s.StationCode == stationCode)
                 ?? context.Stationstatus.SingleOrDefault(s => s.TesCheckName == stationCode);
             if (station == null)
                 throw new KeyNotFoundException($"未配置TES站点或检查点: {stationCode}");
 
-            station.Status = status;
+            bool sortingStation = new[] { "OUT04", "OUT05", "OUT06", "OUT07" }.Contains(station.WmsStationName);
+            if (!sortingStation || (station.Status != "预占" && station.Status != "占用"))
+                station.Status = status;
             // SaveChanges 返回 0 可能只是流向未变化；数据库异常必须向上传递，不能回复成功。
             context.SaveChanges();
+            transaction.Commit();
             return station;
         }
 

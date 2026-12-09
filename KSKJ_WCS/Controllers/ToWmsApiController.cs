@@ -58,6 +58,7 @@ namespace WCS_Api.Controllers
                     }
                     else
                     {
+                        SortingStationService.ConfirmCancellation(TaskDbContext.GetByWmsTaskIdAsync(canceltask.taskID));
                         results.Add(new
                         {
                             taskID = canceltask.taskID,

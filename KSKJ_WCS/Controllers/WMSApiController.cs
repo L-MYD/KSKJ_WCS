@@ -205,7 +205,7 @@ namespace WCS_Api.Controllers
         /// 查询站点流向：WMS-->WCS
         /// 请求地址：http://XXXXXXXXX/api/WCS/GetStationFlow
         /// 请求体：{ "StationCodes": ["A","B"] }，为空时返回全部站点。
-        /// 返回每个站点的 TES 站点编码、WMS 站点名称、TES 出库口/入库检查点及当前流向（入库/出库/占用）。
+        /// 返回每个站点的 TES 站点编码、WMS 站点名称、TES 出库口/入库检查点及当前状态（入库/出库/空闲/预占/占用）。
         /// </summary>
         /// <param name="model">站点编码集合（可空）</param>
         [HttpPost("GetStationFlow")]

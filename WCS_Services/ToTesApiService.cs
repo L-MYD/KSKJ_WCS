@@ -393,7 +393,7 @@ namespace WCS_Services
                     return;
                 // 完成后的延迟开始/失败消息不能覆盖终态，否则重复完成会重新占用已释放站点。
                 if (managedSortingTask && content.Status != 4 &&
-                    (trw.Statu == "到达拣选点" || trw.Statu == "输送机出库完成" || trw.Statu == "托盘入库完毕"))
+                    (trw.Statu == "到达拣选点" || trw.Statu == "输送机出库完成" || trw.Statu == "托盘入库完毕" || trw.Statu == "已取消"))
                     return;
 
                 // nan_T 2026-10-30：按《WMS-WCS对接协议》构建任务完成上报请求（POST /api/WMS/WCSTaskFinish）

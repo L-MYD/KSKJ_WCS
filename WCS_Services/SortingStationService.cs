@@ -8,7 +8,7 @@ using WCS_Models.WMSModel;
 
 namespace WCS_Services
 {
-    /// <summary>四个拣选站点：选择目标时不预占，TES完成时占用，回库完成时释放。</summary>
+    /// <summary>四个拣选站点：派单时预占，TES完成时占用，回库完成时释放。</summary>
     public static class SortingStationService
     {
         public const string PickingTaskType = "拣选出库任务";
@@ -67,7 +67,7 @@ namespace WCS_Services
             for (int offset = 0; offset < candidates.Length; offset++)
             {
                 int index = (nextStation + offset) % candidates.Length;
-                if (candidates[index].status.Status != "占用") continue;
+                if (candidates[index].status.Status != "占用" && candidates[index].status.Status != "预占") continue;
                 nextStation = (index + 1) % candidates.Length;
                 return candidates[index].mapping;
             }
@@ -132,7 +132,7 @@ namespace WCS_Services
                         var status = TaskDbContext.GetSortingStationStatuses(StationNames)
                             .SingleOrDefault(s => s.WmsStationName == targetStation.WmsStationName);
                         if (status == null || status.StationCode != target ||
-                            (!IsFree(status.Status) && status.Status != "占用"))
+                            (!IsFree(status.Status) && status.Status != "占用" && status.Status != "预占"))
                             throw new InvalidOperationException($"{targetStation.WmsStationName}未配置为有效出库站点");
                         stationStatus = status.Status;
                     }
@@ -145,7 +145,17 @@ namespace WCS_Services
                         TargetLocation = target, Podid = model.Palno,
                         Statu = "任务创建中", CreationTime = DateTimeHelper.CnNow
                     };
-                    if (TaskDbContext.InsertDataAsync(task) <= 0)
+                    if (targetStation != null)
+                    {
+                        lock (StateLock)
+                        {
+                            var saved = TaskDbContext.SaveSortingTaskWithReservation(task, target, stationStatus);
+                            foreach (var cached in StationstatusCollection.DataList.Where(s => s.StationCode == target))
+                                cached.Status = saved.Status;
+                            stationStatus = saved.Status;
+                        }
+                    }
+                    else if (TaskDbContext.InsertDataAsync(task) <= 0)
                         throw new InvalidOperationException("任务落库失败，未向TES派单");
 
                     // 先记录选站结果，TES 拒绝派单时也能对照 WMS 地址和实际发送的 TES 地址。
@@ -175,7 +185,7 @@ namespace WCS_Services
                     task.TesTaskID = response.data.taskID.ToString(); task.Statu = "待执行";
                     if (TaskDbContext.UpdateStatusAsync(task) <= 0)
                         throw new InvalidOperationException($"TES任务{task.TesTaskID}已创建，保存关联失败，请核对，不要重复派单");
-                    LogHelper.Api("SortingStation", $"任务已下发，未预占站点：WmsId={task.WmsTaskID}, TES任务={task.TesTaskID}, 目标={targetStation?.WmsStationName ?? model.ToLocation}, TES目标={target}");
+                    LogHelper.Api("SortingStation", $"任务已下发，站点状态={stationStatus ?? "不适用"}：WmsId={task.WmsTaskID}, TES任务={task.TesTaskID}, 目标={targetStation?.WmsStationName ?? model.ToLocation}, TES目标={target}");
                     return Result(model, "S", "成功");
                 }
                 catch (Exception ex) { return Result(model, "E", ex.Message); }
@@ -207,11 +217,39 @@ namespace WCS_Services
             // 数据库事务提交后，再用实际落库的状态同步站点缓存。
             lock (StateLock)
             {
-                string status = TaskDbContext.CompleteSortingStationTask(task, station.TesStationName, occupy, task.Statu);
-                foreach (var cached in StationstatusCollection.DataList.Where(s => s.StationCode == station.TesStationName))
-                    cached.Status = status;
+                TaskDbContext.CompleteSortingStationTask(task, station.TesStationName, occupy, task.Statu);
+                var savedStations = TaskDbContext.GetSortingStationStatuses(StationNames);
+                foreach (var cached in StationstatusCollection.DataList)
+                {
+                    var saved = savedStations.SingleOrDefault(s => s.StationCode == cached.StationCode);
+                    if (saved != null) cached.Status = saved.Status;
+                }
             }
             return true;
+        }
+
+        public static void ReleaseStation(string stationCode)
+        {
+            lock (StateLock)
+            {
+                var saved = TaskDbContext.ReleaseSortingStation(stationCode);
+                foreach (var cached in StationstatusCollection.DataList.Where(s => s.StationCode == stationCode))
+                    cached.Status = saved.Status;
+                LogHelper.Api(nameof(ReleaseStation), $"站点释放后状态: WMS站点={saved.WmsStationName}, TES站点={stationCode}, 状态={saved.Status}");
+            }
+        }
+
+        public static void ConfirmCancellation(TescorrespondsWms task)
+        {
+            if (task == null || (task.WmsTaskType != PickingTaskType && task.WmsTaskType != "紧急出库任务")
+                || FindStation(task.TargetLocation) == null) return;
+            lock (StateLock)
+            {
+                var saved = TaskDbContext.CancelSortingTask(task);
+                foreach (var cached in StationstatusCollection.DataList.Where(s => s.StationCode == saved.StationCode))
+                    cached.Status = saved.Status;
+                LogHelper.Api(nameof(ConfirmCancellation), $"TES确认取消: WmsId={task.WmsTaskID}, 站点={saved.WmsStationName}, 状态={saved.Status}");
+            }
         }
 
         private static WcsReturn Result(WMSTaskDisModel model, string type, string text) =>

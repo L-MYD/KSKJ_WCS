@@ -355,7 +355,11 @@ namespace WCS_Services
                 // 3. 清除本地站点占用状态
                 Stationstatus localStation = StationstatusCollection.DataList
                     .FirstOrDefault(x => x.StationCode == tesStationCode || x.WmsStationName == wmsStation);
-                if (localStation != null && localStation.Status == "占用")
+                if (SortingStationService.FindStation(tesStationCode) != null)
+                {
+                    SortingStationService.ReleaseStation(tesStationCode);
+                }
+                else if (localStation != null && localStation.Status == "占用")
                 {
                     // TES 确认释放成功后，四个拣选口的本地状态写回“空闲”。
                     bool sortingStation = SortingStationService.IsWmsStation(localStation.WmsStationName)

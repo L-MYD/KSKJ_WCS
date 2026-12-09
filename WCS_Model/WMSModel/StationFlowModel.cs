@@ -40,7 +40,7 @@ namespace WCS_Models.WMSModel
         public string TesCheckName { get; set; }
 
         /// <summary>
-        /// 站点流向：入库 / 出库 / 占用
+        /// 站点状态：入库 / 出库 / 空闲 / 预占 / 占用
         /// </summary>
         public string Flow { get; set; }
     }

@@ -187,6 +187,27 @@ namespace WCS_Helper.Mapper
             return context.Stationstatus.Where(s => stationNames.Contains(s.WmsStationName)).ToList();
         }
 
+        /// <summary>一次事务替换四个拣选口的紧急模式标记，不改变占用状态和已有任务。</summary>
+        public static List<Stationstatus> SaveEmergencyStations(string[] stationNames, string[] emergencyNames)
+        {
+            if (emergencyNames == null || emergencyNames.Any(name => !stationNames.Contains(name)))
+                throw new ArgumentException("紧急出库站点名单无效");
+            using var context = CreateDbContext();
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
+            var stations = context.Stationstatus.Where(s => stationNames.Contains(s.WmsStationName))
+                .OrderBy(s => s.WmsStationName).ToList();
+            if (stations.Count != stationNames.Length
+                || stationNames.Any(name => stations.Count(s => s.WmsStationName == name) != 1)
+                || stations.Any(s => string.IsNullOrWhiteSpace(s.StationCode))
+                || stations.Select(s => s.StationCode).Distinct().Count() != stationNames.Length)
+                throw new InvalidOperationException("OUT04～OUT07的stationstatus配置缺失、重复或站点编码无效");
+            foreach (var station in stations)
+                station.IsEmergencyOutbound = emergencyNames.Contains(station.WmsStationName);
+            context.SaveChanges();
+            transaction.Commit();
+            return stations;
+        }
+
         /// <summary>按 WMS 任务号查询已落库任务，包括尚未回填 TES 任务号的记录。</summary>
         public static TescorrespondsWms GetSortingTaskByWmsId(string wmsId)
         {
@@ -202,6 +223,9 @@ namespace WCS_Helper.Mapper
             var station = context.Stationstatus.Single(s => s.StationCode == stationCode);
             if (station.Status != expectedStatus)
                 throw new InvalidOperationException("站点状态已变化，请重新下发任务");
+            // 再次检查数据库，拦截选站后被其他实例切为紧急模式的站点。
+            if (task.WmsTaskType == "拣选出库任务" && station.IsEmergencyOutbound)
+                throw new InvalidOperationException("站点已切换为紧急出库口，请重新下发拣选任务");
             if (context.TescorrespondsWms.Any(t => t.WmsTaskID == task.WmsTaskID))
                 throw new InvalidOperationException("WMS任务已存在，请核对原任务");
             if (station.Status == "空闲" || station.Status == "出库")

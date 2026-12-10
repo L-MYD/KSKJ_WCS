@@ -17,6 +17,9 @@ namespace WCS_IServices
         /// </summary>
         WcsReturn releaseStation(StationReleaseModel model);
 
+        /// <summary>全量设置紧急出库口，空数组解除全部紧急模式。</summary>
+        EmergencyStationReturn setEmergencyStations(System.Collections.Generic.List<string> stationCodes);
+
         /// <summary>
         /// nan_T 2026-11-18：WMS 查询站点流向（入库 / 出库 / 占用）。
         /// StationCodes 为空时返回全部站点。

@@ -32,5 +32,8 @@ namespace WCS_Models.WCSModel
         /// 入库检查点
         /// </summary>
         public string TesCheckName { get; set; }
+
+        /// <summary>紧急出库专用标记；false仅表示非紧急口，拣选候选范围另限定为OUT04～OUT07。独立于空闲、预占、占用状态。</summary>
+        public bool IsEmergencyOutbound { get; set; }
     }
 }

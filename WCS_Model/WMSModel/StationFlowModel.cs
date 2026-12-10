@@ -43,6 +43,9 @@ namespace WCS_Models.WMSModel
         /// 站点状态：入库 / 出库 / 空闲 / 预占 / 占用
         /// </summary>
         public string Flow { get; set; }
+
+        /// <summary>是否为紧急出库口；与 Flow 的空闲、预占、占用状态相互独立。</summary>
+        public bool IsEmergencyOutbound { get; set; }
     }
 
     /// <summary>

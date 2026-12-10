@@ -236,5 +236,19 @@ namespace WCS_Api.Controllers
                 }, 500);
             }
         }
+
+        /// <summary>全量设置紧急出库口。请求体为["OUT04","OUT06"]；[]解除全部，null或无效请求不会清空名单。</summary>
+        [HttpPost("SetEmergencyStations")]
+        [InterfaceMessageLog("WMS", "stationCodes")]
+        public IActionResult SetEmergencyStations([FromBody] List<string> stationCodes)
+        {
+            if (!ModelState.IsValid || stationCodes == null)
+                return WmsJson(new EmergencyStationReturn
+                {
+                    msgType = "F", msgText = "请求体必须为站点名数组，例如[\"OUT04\",\"OUT06\"]，解除全部请传[]"
+                }, 400);
+            var result = toWmsApiService.setEmergencyStations(stationCodes);
+            return WmsJson(result, result.msgType == "E" ? 500 : result.msgType == "F" ? 400 : 200);
+        }
     }
 }

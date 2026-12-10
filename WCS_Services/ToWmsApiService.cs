@@ -399,6 +399,12 @@ namespace WCS_Services
             }
         }
 
+        /// <summary>WMS 全量设置紧急出库站点，不向 TES 下发搬运或释放指令。</summary>
+        public EmergencyStationReturn setEmergencyStations(List<string> stationCodes)
+        {
+            return SortingStationService.SetEmergencyStations(stationCodes);
+        }
+
         /// <summary>
         /// nan_T 2026-11-18：WMS 查询站点流向（WMS-->WCS）。
         /// 数据来源为本地 stationstatus（站点流向）与 stationname（TES 站点映射），不依赖 TES 实时可用。
@@ -439,7 +445,8 @@ namespace WCS_Services
                         TesCheckName = string.IsNullOrEmpty(x.TesCheckName) ? nameModel?.TesCheckName : x.TesCheckName,
                         // 查询时将拣选口历史状态“出库”按“空闲”返回给 WMS。
                         Flow = SortingStationService.IsWmsStation(x.WmsStationName) && x.Status == "出库"
-                            ? "空闲" : x.Status
+                            ? "空闲" : x.Status,
+                        IsEmergencyOutbound = x.IsEmergencyOutbound
                     };
                 }).ToList();
 

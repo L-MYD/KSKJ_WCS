@@ -181,6 +181,7 @@ public class WcsDbContext : DbContext
             entity.Property(e => e.Status).HasColumnName("status");
             entity.Property(e => e.WmsStationName).HasColumnName("wmsstationname");
             entity.Property(e => e.TesCheckName).HasColumnName("tescheckname");
+            entity.Property(e => e.IsEmergencyOutbound).HasColumnName("isemergencyoutbound").HasDefaultValue(false);
         });
 
         modelBuilder.Entity<LogModel>(entity =>

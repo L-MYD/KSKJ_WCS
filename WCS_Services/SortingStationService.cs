@@ -58,7 +58,7 @@ namespace WCS_Services
             // 每次从 OUT04 开始查找空闲站点，回库释放后即可重新获得优先权。
             for (int index = 0; index < candidates.Length; index++)
             {
-                if (!IsFree(candidates[index].status.Status)) continue;
+                if (candidates[index].status.IsEmergencyOutbound || !IsFree(candidates[index].status.Status)) continue;
                 nextStation = (index + 1) % candidates.Length;
                 return candidates[index].mapping;
             }
@@ -67,11 +67,53 @@ namespace WCS_Services
             for (int offset = 0; offset < candidates.Length; offset++)
             {
                 int index = (nextStation + offset) % candidates.Length;
+                if (candidates[index].status.IsEmergencyOutbound) continue;
                 if (candidates[index].status.Status != "占用" && candidates[index].status.Status != "预占") continue;
                 nextStation = (index + 1) % candidates.Length;
                 return candidates[index].mapping;
             }
-            throw new InvalidOperationException("OUT04～OUT07没有启用的出库站点，请核对stationstatus.status");
+            throw new InvalidOperationException("无可用拣选站点：OUT04～OUT07均为紧急出库口或未启用出库");
+        }
+
+        /// <summary>WMS 每次提交完整名单，空数组解除全部紧急模式；与选站派单串行处理。</summary>
+        public static EmergencyStationReturn SetEmergencyStations(List<string> stationCodes)
+        {
+            if (stationCodes == null || stationCodes.Any(string.IsNullOrWhiteSpace))
+                return new EmergencyStationReturn { msgType = "F", msgText = "请求体必须为站点名数组，解除全部请传[]，数组项不能为空" };
+            var names = stationCodes.Select(name => name.Trim()).Distinct().ToArray();
+            if (names.Any(name => !IsWmsStation(name)))
+                return new EmergencyStationReturn { msgType = "F", msgText = "仅支持WMS站点名OUT04、OUT05、OUT06、OUT07，整组未修改" };
+            lock (DispatchLock)
+            {
+                try
+                {
+                    // 配置错误时整组拒绝，不能标记错误的物理站点。
+                    var mappings = StationNames.Select(name => FindStation(name)).ToArray();
+                    if (mappings.Any(mapping => string.IsNullOrWhiteSpace(mapping?.TesStationName))
+                        || mappings.Select(mapping => mapping.TesStationName).Distinct().Count() != StationNames.Length)
+                        throw new InvalidOperationException("OUT04～OUT07的StationName映射缺失或重复");
+                    lock (StateLock)
+                    {
+                        var statuses = TaskDbContext.GetSortingStationStatuses(StationNames);
+                        if (mappings.Any(mapping => statuses.SingleOrDefault(s => s.WmsStationName == mapping.WmsStationName)
+                            ?.StationCode != mapping.TesStationName))
+                            throw new InvalidOperationException("OUT04～OUT07的StationName与stationstatus映射不一致");
+                        var saved = TaskDbContext.SaveEmergencyStations(StationNames, names);
+                        foreach (var cached in StationstatusCollection.DataList)
+                        {
+                            var station = saved.SingleOrDefault(s => s.StationCode == cached.StationCode);
+                            if (station != null) cached.IsEmergencyOutbound = station.IsEmergencyOutbound;
+                        }
+                        var current = StationNames.Where(name => names.Contains(name)).ToList();
+                        LogHelper.Api(nameof(SetEmergencyStations), $"紧急出库站点完整名单已保存: [{string.Join(",", current)}]；已下发任务继续执行");
+                        return new EmergencyStationReturn { msgType = "S", msgText = "成功", StationCodes = current };
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return new EmergencyStationReturn { msgType = "E", msgText = ex.Message };
+                }
+            }
         }
 
         // 已部署的站点可能仍保存旧的“出库”值，读到时按空闲处理。

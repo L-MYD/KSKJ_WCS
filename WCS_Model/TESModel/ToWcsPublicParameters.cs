@@ -66,6 +66,19 @@ namespace WCS_Models.TESModel
         public InspectionSignal Signal { get; set; } = new InspectionSignal();
     }
 
+    /// <summary>TES 52号轨道外检：设备和站点在外层，检测结果位于 result。</summary>
+    public class RailInspectionContent
+    {
+        [JsonProperty("robotID")]
+        public string RobotId { get; set; }
+
+        [JsonProperty("stationCode")]
+        public string StationCode { get; set; }
+
+        [JsonProperty("result")]
+        public InspectionResult Result { get; set; }
+    }
+
     /// <summary>
     /// 外检结果数据
     /// </summary>

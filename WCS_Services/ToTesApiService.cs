@@ -1299,19 +1299,19 @@ namespace WCS_Services
             try
             {
                 if (model == null || model.MessageID <= 0 || content?.Signal == null)
-                    throw new ArgumentException("50外检消息缺少有效的messageID、content或signal");
+                    throw new ArgumentException("外检消息缺少有效的messageID、content或signal");
 
                 model.Content = content;
                 WriteLog("=== 开始处理 receiveTaskPallent ===");
-                WriteLog($"接收到消息: messageID={model.MessageID}, 检测设备号={content.RobotId}");
+                WriteLog($"接收到外检消息: messageType={model.MessageType}, messageID={model.MessageID}, 检测设备号={content.RobotId}, 站点={content.StationCode}, 托盘={content.Signal.BarCode}");
 
                 // 拿到对应的对象之后，我们就把这个对象中的wmsid,跟wms的类型一起拿到
                 if (content.Signal.ErrorCode == 0)
                 {
                     if (string.IsNullOrWhiteSpace(content.StationCode) || string.IsNullOrWhiteSpace(content.Signal.BarCode))
-                        throw new ArgumentException("50外检消息缺少stationCode或托盘条码");
+                        throw new ArgumentException("外检消息缺少stationCode或托盘条码");
                     if (content.Signal.SignalBody?.SizeCheck == null)
-                        throw new ArgumentException("50外检消息缺少signalBody.sizeCheck");
+                        throw new ArgumentException("外检消息缺少signalBody.sizeCheck");
 
                     // nan_T 2026-10-30：按《WMS-WCS对接协议》构建托盘入库申请（POST /api/WMS/PalnoApply）
                     PalnoApplyModel taskmodel = new PalnoApplyModel
@@ -1484,10 +1484,17 @@ namespace WCS_Services
                 throw new ArgumentException($"不支持的站点流向: {content.Status}，仅支持11出库、12入库、1禁用");
 
             string stationCode = content.StationCode.Trim();
-            string status = content.Status.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // 本地业务使用中文状态（外检按“入库”查站），TES 的数字协议只在接口边界使用。
+            string status = content.Status switch
+            {
+                11 => "出库",
+                12 => "入库",
+                1 => "禁用",
+                _ => throw new ArgumentException($"不支持的站点流向: {content.Status}")
+            };
             StationstatusCollection.UpdateFlow(stationCode, status);
             WCS_Helper.LogHelper.Api(nameof(UpdateStationOperation),
-                $"TES站点流向已同步到数据库和快照: TES站点={stationCode}, 流向={status}, " +
+                $"TES站点流向已同步到数据库和快照: TES站点={stationCode}, TES流向={content.Status}, 本地流向={status}, " +
                 $"切换状态={content.OperationStatus}, 交互状态={content.InteractiveStatus}");
             return Task.CompletedTask;
         }

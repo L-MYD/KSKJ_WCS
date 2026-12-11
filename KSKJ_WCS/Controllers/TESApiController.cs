@@ -168,66 +168,53 @@ namespace WCS_Api.Controllers
         /// <param name="jsonInput">JSON输入</param>
         /// <returns>处理结果</returns>
         [HttpPost("GetMessageType52")]
+        [InterfaceMessageLog("TES", "jsonInput")]
         public async Task<IActionResult> GetMessageType52([FromBody] JObject jsonInput)
         {
             try
             {
-                // 1. 基础验证
-                if (jsonInput == null)
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("请求体不能为空"));
-                }
-
-                // 2. 验证必要字段
+                if (!ModelState.IsValid || jsonInput == null)
+                    return BadRequest(ToWcsPublicReturnValue.Error("请求体不能为空且必须为有效JSON对象"));
                 if (!jsonInput.TryGetValue("messageType", out var messageTypeToken))
-                {
                     return BadRequest(ToWcsPublicReturnValue.Error("缺少 messageType 字段"));
-                }
-
-                // 3. 只处理类型52的消息
                 if (messageTypeToken.ToString() != "52")
-                {
                     return BadRequest(ToWcsPublicReturnValue.Error($"不支持的消息类型: {messageTypeToken}"));
-                }
 
-                // 4. 验证content结构
-                if (!jsonInput.TryGetValue("content", out var contentToken))
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 content 字段"));
-                }
+                if (jsonInput["content"] is not JObject contentToken)
+                    return BadRequest(ToWcsPublicReturnValue.Error("缺少有效的 content 对象"));
+                if (contentToken["result"] is not JObject resultToken)
+                    return BadRequest(ToWcsPublicReturnValue.Error("缺少有效的 content.result 对象"));
+                if (resultToken["signal"] is not JObject signalToken)
+                    return BadRequest(ToWcsPublicReturnValue.Error("缺少有效的 content.result.signal 对象"));
 
-                // 5. 反序列化内容部分
-                var content = contentToken.ToObject<InspectionContent>();
-                if (content == null)
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("content 反序列化失败"));
-                }
-
-                // 6. 验证result结构
-                if (content == null)
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 result 数据"));
-                }
-
-                // 7. 提取关键信息（安全方式）
-                string podId = content.Signal.BarCode;
-                string barCode = content.Signal?.BarCode;
-                int errorCode = content.Signal?.ErrorCode ?? 0;
-
-                // 8. 验证错误代码和原因
-                if (errorCode != 0 && (content.Signal?.ErrorReasons == null || !content.Signal.ErrorReasons.Any()))
-                {
+                var railContent = contentToken.ToObject<RailInspectionContent>();
+                var signal = railContent.Result.Signal;
+                if (string.IsNullOrWhiteSpace(railContent.StationCode))
+                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 content.stationCode"));
+                if (signal.ErrorCode != 0 && (signal.ErrorReasons == null || !signal.ErrorReasons.Any()))
                     return BadRequest(ToWcsPublicReturnValue.Error("错误代码非0时必须有errorReason"));
-                }
-
-                // 9. 反序列化完整参数
-                var parm = jsonInput.ToObject<ToWcsPublicParameters>();
-                if (parm == null)
+                if (signal.ErrorCode == 0)
                 {
-                    return BadRequest(ToWcsPublicReturnValue.Error("参数反序列化失败"));
+                    if (string.IsNullOrWhiteSpace(signal.BarCode))
+                        return BadRequest(ToWcsPublicReturnValue.Error("缺少 content.result.signal.barCode"));
+                    if (!string.IsNullOrWhiteSpace(railContent.Result.PodId) && railContent.Result.PodId != signal.BarCode)
+                        return BadRequest(ToWcsPublicReturnValue.Error("content.result.podID与signal.barCode不一致"));
+                    if (signalToken["signalBody"] is not JObject bodyToken || bodyToken["sizeCheck"] is not JObject)
+                        return BadRequest(ToWcsPublicReturnValue.Error("缺少 content.result.signal.signalBody.sizeCheck 对象"));
                 }
-                //await service.receiveTaskPallent(parm, content);
-                // 10. 返回成功响应
+                var parm = jsonInput.ToObject<ToWcsPublicParameters>();
+                if (parm == null || parm.MessageID <= 0)
+                    return BadRequest(ToWcsPublicReturnValue.Error("缺少有效的 messageID"));
+
+                // 52号比50号多一层result，只在接口边界转换，共用后续申请、判重和派单流程。
+                // 站点必须保留外层stationCode，不能用检测设备号或signal.location替代。
+                var content = new InspectionContent
+                {
+                    RobotId = railContent.RobotId,
+                    StationCode = railContent.StationCode,
+                    Signal = signal
+                };
+                await service.receiveTaskPallent(parm, content);
                 return Ok(ToWcsPublicReturnValue.Success("succ"));
             }
             catch (JsonException jsonEx)

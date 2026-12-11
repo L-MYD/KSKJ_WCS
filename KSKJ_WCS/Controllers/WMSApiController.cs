@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using WCS_Models.WMSModel;
+using WCS_Models.TESModel;
 using WCS_Services;
 using WCS_Api.Filters;
 
@@ -233,6 +234,116 @@ namespace WCS_Api.Controllers
                     msgType = "E",
                     msgText = $"系统错误: {ex.Message}",
                     data = new List<StationFlowModel>()
+                }, 500);
+            }
+        }
+
+        /// <summary>
+        /// 修改站点流向：WMS-->WCS-->TES
+        /// 请求地址：http://XXXXXXXXX/api/WCS/SetStationFlow
+        /// 请求体与 TES 修改流向接口一致：
+        /// { "stationCode": "OUT04", "status": 12, "ignoreChangeFlowCmd": 0 }
+        /// status：11 出库、12 入库、1 禁用；stationCode 可传 WMS 站点名或 TES 站点编码。
+        /// </summary>
+        /// <param name="model">站点流向修改参数</param>
+        [HttpPost("SetStationFlow")]
+        [InterfaceMessageLog("WMS", "model")]
+        public IActionResult SetStationFlow([FromBody] TessetStationStatus model)
+        {
+            try
+            {
+                if (model == null)
+                {
+                    return WmsJson(new StationFlowSetReturn
+                    {
+                        msgType = "F",
+                        msgText = "请求体不能为空"
+                    }, 400);
+                }
+
+                var result = toWmsApiService.setStationFlow(model);
+                return WmsJson(result, result.msgType == "E" ? 500 : result.msgType == "F" ? 400 : 200);
+            }
+            catch (JsonException jsonEx)
+            {
+                return WmsJson(new StationFlowSetReturn
+                {
+                    msgType = "F",
+                    msgText = $"JSON解析错误: {jsonEx.Message}"
+                }, 400);
+            }
+            catch (Exception ex)
+            {
+                return WmsJson(new StationFlowSetReturn
+                {
+                    msgType = "E",
+                    msgText = $"系统错误: {ex.Message}"
+                }, 500);
+            }
+        }
+
+        /// <summary>
+        /// AGV 卸货完成上报：WMS-->WCS
+        /// 请求地址：http://XXXXXXXXX/api/WCS/AgvUnload
+        /// 请求体：{ "WmsId": "WMS001", "StationCode": "OUT04", "Palno": "TP0001" }
+        /// 蓝图流程：WMS 确认牙叉机低位并允许 AGV 卸货 → 建二段入库任务 → 调用本接口上报托盘号。
+        /// </summary>
+        [HttpPost("AgvUnload")]
+        [InterfaceMessageLog("WMS", "model")]
+        public IActionResult AgvUnload([FromBody] AgvUnloadModel model)
+        {
+            try
+            {
+                if (model == null)
+                {
+                    return WmsJson(new WcsReturn { msgType = "F", msgText = "请求体不能为空" }, 400);
+                }
+
+                var result = toWmsApiService.agvUnload(model);
+                return WmsJson(result, result.msgType == "E" ? 500 : result.msgType == "F" ? 400 : 200);
+            }
+            catch (JsonException jsonEx)
+            {
+                return WmsJson(new WcsReturn { msgType = "F", msgText = $"JSON解析错误: {jsonEx.Message}", WmsId = model?.WmsId }, 400);
+            }
+            catch (Exception ex)
+            {
+                return WmsJson(new WcsReturn { msgType = "E", msgText = $"系统错误: {ex.Message}", WmsId = model?.WmsId }, 500);
+            }
+        }
+
+        /// <summary>
+        /// 查询牙叉机高度/状态：WMS-->WCS
+        /// 请求地址：http://XXXXXXXXX/api/WCS/GetForkliftHeight
+        /// 请求体：{ "ForkliftCodes": ["6001","6004"] }，为空返回全部
+        /// 返回 PLC 牙叉机数据块（块号取 ConveInfo.DB6Num，现场为 102）的高位、低位、可以取货、可以放货及托盘码，
+        /// WMS 需确认低位后才允许 AGV 卸货。
+        /// </summary>
+        [HttpPost("GetForkliftHeight")]
+        [InterfaceMessageLog("WMS", "model")]
+        public IActionResult GetForkliftHeight([FromBody] ForkliftQueryModel model)
+        {
+            try
+            {
+                var result = toWmsApiService.getForkliftState(model);
+                return WmsJson(result, result.msgType == "E" ? 500 : 200);
+            }
+            catch (JsonException jsonEx)
+            {
+                return WmsJson(new ForkliftStateReturn
+                {
+                    msgType = "F",
+                    msgText = $"JSON解析错误: {jsonEx.Message}",
+                    data = new List<ForkliftStateModel>()
+                }, 400);
+            }
+            catch (Exception ex)
+            {
+                return WmsJson(new ForkliftStateReturn
+                {
+                    msgType = "E",
+                    msgText = $"系统错误: {ex.Message}",
+                    data = new List<ForkliftStateModel>()
                 }, 500);
             }
         }

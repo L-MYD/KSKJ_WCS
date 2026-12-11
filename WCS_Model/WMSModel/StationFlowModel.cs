@@ -68,4 +68,36 @@ namespace WCS_Models.WMSModel
         /// </summary>
         public List<StationFlowModel> data { get; set; }
     }
+
+    /// <summary>
+    /// nan_T 2026-12-12：WMS 修改站点流向返回模型。
+    /// 请求参数与 TES 修改流向接口一致（TessetStationStatus）。
+    /// </summary>
+    public class StationFlowSetReturn
+    {
+        /// <summary>
+        /// S 成功；F 业务失败；E 系统异常
+        /// </summary>
+        public string msgType { get; set; }
+
+        /// <summary>
+        /// 消息文本
+        /// </summary>
+        public string msgText { get; set; }
+
+        /// <summary>
+        /// 实际下发给 TES 的站点编码
+        /// </summary>
+        public string StationCode { get; set; }
+
+        /// <summary>
+        /// 流向：11 出库 / 12 入库 / 1 禁用
+        /// </summary>
+        public int Status { get; set; }
+
+        /// <summary>
+        /// TES 返回的切换状态：0 完成 / 1 进行中 / 2 已下发指令
+        /// </summary>
+        public int? OperationStatus { get; set; }
+    }
 }

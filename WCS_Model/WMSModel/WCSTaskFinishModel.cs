@@ -26,7 +26,8 @@ namespace WCS_Models.WMSModel
 
         /// <summary>
         /// 状态：IS 入库开始执行 / IF 通道请求深度 / PF 托盘入库完毕 /
-        /// SO 穿梭车出开始执行 / FO 输送机出库完成 / C 入库双重 / K 空取货 / FJ 到达拣选点
+        /// SO 穿梭车出开始执行 / FO 输送机出库完成 / C 入库双重 / K 空取货 / FJ 到达拣选点 /
+        /// YC 托盘到达牙叉机到位（出库完成后单独上报，WMS 据此下发 AGV 任务）
         /// </summary>
         public string Statu { get; set; }
 

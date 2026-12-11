@@ -38,6 +38,12 @@ namespace WCS_IServices
         /// <summary>LED 显示（/WMS/Bqs/LED）</summary>
         Task<WmsSimpleReturn> PostLed(LEDModel model);
 
+        /// <summary>nan_T 2026-12-12：托盘回退上报（/api/WMS/PalletReturn），外检未通过时上报回退托盘号</summary>
+        Task<WmsSimpleReturn> PostPalletReturn(PalletReturnModel model);
+
+        /// <summary>nan_T 2026-12-12：托盘到位上报（/api/WMS/WCSTaskFinish，Statu=YC）</summary>
+        Task<WmsSimpleReturn> PostPalletArrive(WCSTaskFinishModel model);
+
         /// <summary>处理工位消息（60号报文）</summary>
         Task GetStationMess(MessageType60 model);
     }

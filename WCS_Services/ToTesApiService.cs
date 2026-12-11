@@ -626,6 +626,12 @@ namespace WCS_Services
                             });
                         }
                     }
+                    // nan_T 2026-12-12：出库任务送达接驳口后，单独上报托盘到位状态 YC，
+                    // WMS 据此下发 AGV 任务，把整托送至目的产线接驳点。
+                    if (taskmodel.Statu == "FO")
+                    {
+                        await ReportPalletArrive(taskmodel);
+                    }
                     WriteLog("=== 处理成功完成 ===");
                 }
             }
@@ -1407,6 +1413,31 @@ namespace WCS_Services
                     TaskDbContext.DeleteEmptyPodIDApply(taskmodel.Palno);//成功后删除
                     return;
                 }
+                else
+                {
+                    // nan_T 2026-12-12：外检未通过或光电异常，托盘退回牙叉机，
+                    // 上报 WMS 回退托盘号；WMS 删除原二段任务并下发 AGV 回产线任务。
+                    string backPalno = content.Signal.BarCode;
+                    if (!string.IsNullOrWhiteSpace(backPalno))
+                    {
+                        try
+                        {
+                            WmsSimpleReturn backReturn = await PostPalletReturn(new PalletReturnModel
+                            {
+                                WcsId = $"WCS{model.MessageID}",
+                                StationCode = content.StationCode,
+                                Palno = backPalno,
+                                Reason = $"外检不通过(ErrorCode={content.Signal.ErrorCode})"
+                            });
+                            WriteLog($"托盘回退上报: palno={backPalno}, 站点={content.StationCode}, WMS返回={backReturn?.msgType} {backReturn?.msgText}");
+                        }
+                        catch (Exception backEx)
+                        {
+                            // 回退上报失败不能影响外检主流程异常处理
+                            WriteLog($"托盘回退上报失败: palno={backPalno}, 异常={backEx.Message}", true);
+                        }
+                    }
+                }
             }
             catch (Exception ex)
             {
@@ -2105,6 +2136,50 @@ namespace WCS_Services
         public async Task<WmsSimpleReturn> PostLed(LEDModel model)
         {
             return await PostWmsSimple("WMS/Bqs/LED", model, "PostLed", "LED显示");
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-12：托盘回退上报（POST /api/WMS/PalletReturn）。
+        /// 外检未通过或光电异常导致入库任务未下发时，托盘退回牙叉机，上报具体托盘号，
+        /// 由 WMS 删除原二段任务并生成 AGV 回产线任务。
+        /// </summary>
+        public async Task<WmsSimpleReturn> PostPalletReturn(PalletReturnModel model)
+        {
+            return await PostWmsSimple("api/WMS/PalletReturn", model, "PostPalletReturn", "托盘回退上报");
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-12：托盘到位上报（POST /api/WMS/WCSTaskFinish，Statu=YC）。
+        /// 蓝图：托盘到达牙叉机后 WCS 单独上报到位状态，WMS 据此下发 AGV 任务。
+        /// 状态码暂定 YC，现场如有调整只需改此处。
+        /// </summary>
+        public async Task<WmsSimpleReturn> PostPalletArrive(WCSTaskFinishModel model)
+        {
+            return await PostWmsSimple("api/WMS/WCSTaskFinish", model, "PostPalletArrive", "托盘到位上报(YC)");
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-12：出库任务完成后上报托盘到位（YC）。失败只记日志，不影响任务主流程。
+        /// </summary>
+        private async Task ReportPalletArrive(WCSTaskFinishModel taskmodel)
+        {
+            try
+            {
+                var arriveModel = new WCSTaskFinishModel
+                {
+                    WcsId = taskmodel.WcsId,
+                    WmsId = taskmodel.WmsId,
+                    Palno = taskmodel.Palno,
+                    Statu = "YC"
+                };
+
+                WmsSimpleReturn result = await PostPalletArrive(arriveModel);
+                WCS_Helper.LogHelper.Api("PostPalletArrive", $"托盘到位(YC)上报: wmsId={arriveModel.WmsId}, palno={arriveModel.Palno}, 返回={result?.msgType} {result?.msgText}");
+            }
+            catch (Exception ex)
+            {
+                WCS_Helper.LogHelper.Api("PostPalletArrive", $"托盘到位(YC)上报失败: wmsId={taskmodel?.WmsId}, palno={taskmodel?.Palno}, 异常={ex.Message}", true);
+            }
         }
 
         /// <summary>

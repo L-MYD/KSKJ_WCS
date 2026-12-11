@@ -499,6 +499,263 @@ namespace WCS_Services
         }
 
         /// <summary>
+        /// nan_T 2026-12-12：WMS 修改站点流向（WMS-->WCS-->TES）。
+        /// 入参沿用 TES 修改流向接口的字段：stationCode / status（11 出库、12 入库、1 禁用）/ ignoreChangeFlowCmd。
+        /// WCS 负责 WMS 站点名到 TES 站点编码的映射，TES 调用成功后再同步本地 stationstatus。
+        /// </summary>
+        public StationFlowSetReturn setStationFlow(TessetStationStatus model)
+        {
+            try
+            {
+                if (model == null || string.IsNullOrWhiteSpace(model.stationCode))
+                {
+                    return new StationFlowSetReturn { msgType = "F", msgText = "缺少 stationCode 字段" };
+                }
+
+                if (model.status != 11 && model.status != 12 && model.status != 1)
+                {
+                    return new StationFlowSetReturn
+                    {
+                        msgType = "F",
+                        msgText = "status 取值错误：11 出库、12 入库、1 禁用",
+                        Status = model.status
+                    };
+                }
+
+                string wmsStation = model.stationCode.Trim();
+
+                // 1. WMS 站点名（或 TES 编码）→ TES 站点编码，口径与 releaseStation 保持一致
+                StationNameModel stationName = StationNameModelCollection.DataList
+                    .FirstOrDefault(x => x.WmsStationName == wmsStation || x.TesStationName == wmsStation);
+                Stationstatus localStation = StationstatusCollection.DataList
+                    .FirstOrDefault(x => x.WmsStationName == wmsStation || x.StationCode == wmsStation);
+
+                string tesStationCode = stationName?.TesStationName;
+                if (string.IsNullOrEmpty(tesStationCode))
+                {
+                    tesStationCode = localStation?.StationCode;
+                }
+                // 字典缺失时按 WMS 原始编码透传，由 TES 侧判定是否存在该站点
+                if (string.IsNullOrEmpty(tesStationCode))
+                {
+                    tesStationCode = wmsStation;
+                }
+
+                // 2. 调用 TES 修改流向接口
+                StationReturn tesResult = new ToTesApiService().setStationStatus(new TessetStationStatus
+                {
+                    stationCode = tesStationCode,
+                    status = model.status,
+                    ignoreChangeFlowCmd = model.ignoreChangeFlowCmd
+                });
+
+                if (tesResult == null || !"成功".Equals(tesResult.ReturnUserMsg))
+                {
+                    string userMsg = tesResult?.ReturnUserMsg;
+                    string retMsg = tesResult?.ReturnMsg;
+                    string msg = !string.IsNullOrEmpty(userMsg) && userMsg != "失败" && userMsg != "系统内部错误"
+                        ? userMsg
+                        : (!string.IsNullOrEmpty(retMsg) ? retMsg : "TES修改流向失败");
+
+                    LogsDbContext.Insert(new LogModel
+                    {
+                        UserType = "api",
+                        LogType = "Business Error",
+                        Level = "Error",
+                        Message = "WMS修改站点流向失败",
+                        Module = "ToWmsApiService",
+                        Operation = "setStationFlow",
+                        Details = $"WMS站点: {wmsStation}, TES站点: {tesStationCode}, 目标流向: {model.status}, 失败信息: {msg}",
+                        UserId = "System",
+                        IpAddress = "System",
+                        CreateTime = DateTimeHelper.CnNow,
+                        IsArchived = "False"
+                    });
+
+                    return new StationFlowSetReturn
+                    {
+                        msgType = "F",
+                        msgText = $"修改流向失败: {msg}",
+                        StationCode = tesStationCode,
+                        Status = model.status
+                    };
+                }
+
+                // 3. TES 成功后同步本地流向，保证任务下发与流向查询口径一致
+                string newStatus = model.status == 11 ? "出库" : (model.status == 12 ? "入库" : "禁用");
+                string oldStatus = localStation?.Status;
+                if (localStation != null)
+                {
+                    localStation.Status = newStatus;
+                    TaskDbContext.UpdateStationstatusAsync(localStation);
+                }
+
+                LogsDbContext.Insert(new LogModel
+                {
+                    UserType = "api",
+                    LogType = "Business Success",
+                    Level = "Info",
+                    Message = "WMS修改站点流向成功",
+                    Module = "ToWmsApiService",
+                    Operation = "setStationFlow",
+                    Details = $"WMS站点: {wmsStation}, TES站点: {tesStationCode}, 流向: {model.status}（{oldStatus ?? "未登记"} → {newStatus}）",
+                    UserId = "System",
+                    IpAddress = "System",
+                    CreateTime = DateTimeHelper.CnNow,
+                    IsArchived = "False"
+                });
+
+                return new StationFlowSetReturn
+                {
+                    msgType = "S",
+                    msgText = "成功",
+                    StationCode = tesStationCode,
+                    Status = model.status,
+                    OperationStatus = tesResult.data?.operationStatus
+                };
+            }
+            catch (Exception ex)
+            {
+                LogsDbContext.Insert(new LogModel
+                {
+                    UserType = "api",
+                    LogType = "Business Error",
+                    Level = "Error",
+                    Message = "WMS修改站点流向异常",
+                    Module = "ToWmsApiService",
+                    Operation = "setStationFlow",
+                    Details = $"请求参数: {JsonConvert.SerializeObject(model)}, 异常信息: {ex.Message}",
+                    UserId = "System",
+                    IpAddress = "System",
+                    CreateTime = DateTimeHelper.CnNow,
+                    IsArchived = "False"
+                });
+
+                return new StationFlowSetReturn { msgType = "E", msgText = ex.Message };
+            }
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-12：AGV 卸货完成上报（WMS-->WCS）。
+        /// 蓝图：WMS 先创建二段立库入库任务，再调用本接口通知已卸到牙叉机上的具体托盘号。
+        /// WCS 登记接驳口托盘号，供外检回退时匹配使用。
+        /// </summary>
+        public WcsReturn agvUnload(AgvUnloadModel model)
+        {
+            try
+            {
+                if (model == null || string.IsNullOrWhiteSpace(model.StationCode))
+                {
+                    return new WcsReturn { msgType = "F", msgText = "缺少 StationCode 字段", WmsId = model?.WmsId };
+                }
+
+                if (string.IsNullOrWhiteSpace(model.Palno))
+                {
+                    return new WcsReturn { msgType = "F", msgText = "缺少 Palno 字段", WmsId = model.WmsId };
+                }
+
+                string stationCode = model.StationCode.Trim();
+                string palno = model.Palno.Trim();
+
+                ForkliftService.SetStationPallet(stationCode, palno);
+
+                LogsDbContext.Insert(new LogModel
+                {
+                    UserType = "api",
+                    LogType = "Business Success",
+                    Level = "Info",
+                    Message = "AGV卸货完成上报",
+                    Module = "ToWmsApiService",
+                    Operation = "agvUnload",
+                    Details = $"WmsId: {model.WmsId}, WcsId: {model.WcsId}, 接驳口: {stationCode}, 托盘号: {palno}",
+                    UserId = "System",
+                    IpAddress = "System",
+                    CreateTime = DateTimeHelper.CnNow,
+                    IsArchived = "False"
+                });
+
+                return new WcsReturn { msgType = "S", msgText = "成功", WmsId = model.WmsId };
+            }
+            catch (Exception ex)
+            {
+                LogsDbContext.Insert(new LogModel
+                {
+                    UserType = "api",
+                    LogType = "Business Error",
+                    Level = "Error",
+                    Message = "AGV卸货完成上报异常",
+                    Module = "ToWmsApiService",
+                    Operation = "agvUnload",
+                    Details = $"请求参数: {JsonConvert.SerializeObject(model)}, 异常信息: {ex.Message}",
+                    UserId = "System",
+                    IpAddress = "System",
+                    CreateTime = DateTimeHelper.CnNow,
+                    IsArchived = "False"
+                });
+
+                return new WcsReturn { msgType = "E", msgText = ex.Message, WmsId = model?.WmsId };
+            }
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-12：查询牙叉机状态（WMS-->WCS）。
+        /// WMS 在允许 AGV 卸货前查询，确认牙叉机处于低位。
+        /// </summary>
+        public ForkliftStateReturn getForkliftState(ForkliftQueryModel model)
+        {
+            try
+            {
+                var states = ForkliftService.ReadStates(model?.ForkliftCodes);
+
+                LogsDbContext.Insert(new LogModel
+                {
+                    UserType = "api",
+                    LogType = "Business Success",
+                    Level = "Info",
+                    Message = "WMS查询牙叉机状态成功",
+                    Module = "ToWmsApiService",
+                    Operation = "getForkliftState",
+                    Details = $"查询条件: {(model?.ForkliftCodes != null && model.ForkliftCodes.Count > 0 ? string.Join(",", model.ForkliftCodes) : "全部")}, 返回条数: {states.Count}, 数据: {JsonConvert.SerializeObject(states)}",
+                    UserId = "System",
+                    IpAddress = "System",
+                    CreateTime = DateTimeHelper.CnNow,
+                    IsArchived = "False"
+                });
+
+                return new ForkliftStateReturn
+                {
+                    msgType = "S",
+                    msgText = "成功",
+                    data = states
+                };
+            }
+            catch (Exception ex)
+            {
+                LogsDbContext.Insert(new LogModel
+                {
+                    UserType = "api",
+                    LogType = "Business Error",
+                    Level = "Error",
+                    Message = "WMS查询牙叉机状态异常",
+                    Module = "ToWmsApiService",
+                    Operation = "getForkliftState",
+                    Details = $"查询条件: {JsonConvert.SerializeObject(model?.ForkliftCodes)}, 异常信息: {ex.Message}",
+                    UserId = "System",
+                    IpAddress = "System",
+                    CreateTime = DateTimeHelper.CnNow,
+                    IsArchived = "False"
+                });
+
+                return new ForkliftStateReturn
+                {
+                    msgType = "E",
+                    msgText = ex.Message,
+                    data = new List<ForkliftStateModel>()
+                };
+            }
+        }
+
+        /// <summary>
         /// 任务类型名称
         /// nan_T 2026-11-16：本项目任务流程只有四种：01 入库任务、02 出库任务、03 回库任务、04 紧急出库任务
         /// </summary>

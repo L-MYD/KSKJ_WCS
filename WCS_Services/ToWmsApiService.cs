@@ -541,6 +541,34 @@ namespace WCS_Services
                     tesStationCode = wmsStation;
                 }
 
+                // nan_T 2026-12-12：站点存在在途任务（预占/占用）时拒绝切换流向，
+                // 避免把拣选口派单/释放依赖的状态直接覆盖掉。
+                if (localStation != null && (localStation.Status == "预占" || localStation.Status == "占用"))
+                {
+                    LogsDbContext.Insert(new LogModel
+                    {
+                        UserType = "api",
+                        LogType = "Business Error",
+                        Level = "Error",
+                        Message = "WMS修改站点流向被拒绝",
+                        Module = "ToWmsApiService",
+                        Operation = "setStationFlow",
+                        Details = $"WMS站点: {wmsStation}, TES站点: {tesStationCode}, 当前状态: {localStation.Status}, 目标流向: {model.status}（存在在途任务）",
+                        UserId = "System",
+                        IpAddress = "System",
+                        CreateTime = DateTimeHelper.CnNow,
+                        IsArchived = "False"
+                    });
+
+                    return new StationFlowSetReturn
+                    {
+                        msgType = "F",
+                        msgText = $"站点{localStation.WmsStationName}当前状态为{localStation.Status}，存在在途任务，请先完成任务或释放后再切换流向",
+                        StationCode = tesStationCode,
+                        Status = model.status
+                    };
+                }
+
                 // 2. 调用 TES 修改流向接口
                 StationReturn tesResult = new ToTesApiService().setStationStatus(new TessetStationStatus
                 {
@@ -657,7 +685,19 @@ namespace WCS_Services
                 string stationCode = model.StationCode.Trim();
                 string palno = model.Palno.Trim();
 
-                ForkliftService.SetStationPallet(stationCode, palno);
+                // nan_T 2026-12-12：统一用 WMS 站点名作为登记键，保证外检时能按 st.WmsStationName 查到
+                Stationstatus station = StationstatusCollection.DataList
+                    .FirstOrDefault(x => x.WmsStationName == stationCode || x.StationCode == stationCode);
+                string stationKey = !string.IsNullOrWhiteSpace(station?.WmsStationName)
+                    ? station.WmsStationName
+                    : stationCode;
+                if (station == null)
+                {
+                    // 字典未配置时不阻断，只告警，避免现场字典未维护导致卸货上报失败
+                    LogHelper.Api("agvUnload", $"接驳口{stationCode}在stationstatus中不存在，仅登记托盘号{palno}", true);
+                }
+
+                ForkliftService.SetStationPallet(stationKey, palno);
 
                 LogsDbContext.Insert(new LogModel
                 {

@@ -626,13 +626,14 @@ namespace WCS_Services
                             });
                         }
                     }
-                    // nan_T 2026-12-12：出库任务送达接驳口后，单独上报托盘到位状态 YC，
-                    // WMS 据此下发 AGV 任务，把整托送至目的产线接驳点。
-                    if (taskmodel.Statu == "FO")
-                    {
-                        await ReportPalletArrive(taskmodel);
-                    }
                     WriteLog("=== 处理成功完成 ===");
+                }
+
+                // nan_T 2026-12-12：出库任务送达接驳口后，单独上报托盘到位状态 YC，WMS 据此下发 AGV 任务。
+                // 放在 WMS 对 FO 的回执判断之外：托盘已实际到位，即使 FO 回执失败或超时也必须通知 WMS。
+                if (taskmodel.Statu == "FO")
+                {
+                    await ReportPalletArrive(trw, taskmodel);
                 }
             }
             catch (NullReferenceException)
@@ -1337,9 +1338,18 @@ namespace WCS_Services
                     //WriteLog($"接收到消息: StationCode={content.StationCode}, WMSstationName={StationNameModelCollection.DataList.FirstOrDefault(x => x.TesCheckName == content.StationCode).WmsStationName} ,");
                     Stationstatus st = StationstatusCollection.DataList.FirstOrDefault(x => x.TesCheckName == content.StationCode && x.Status == "入库");
                     if (st == null)
-                        throw new InvalidOperationException($"未找到入库站点: tescheckname={content.StationCode}, status=入库");
+                        throw new InvalidOperationException($"未找到入库站点: tescheckname={content.StationCode}, status=入库；请先由 WMS 调用 SetStationFlow 将该站点切换为入库流向（status=12）");
                     if (string.IsNullOrWhiteSpace(st.WmsStationName))
                         throw new InvalidOperationException($"外检站点{content.StationCode}未配置WMS申请点wmsstationname");
+
+                    // nan_T 2026-12-12：校验 AGV 卸货上报的托盘号与外检扫码是否一致，不一致时以外检扫码为准并告警
+                    string registeredPalno = ForkliftService.GetStationPallet(st.WmsStationName);
+                    if (!string.IsNullOrWhiteSpace(registeredPalno) && registeredPalno != taskmodel.Palno)
+                    {
+                        WriteLog($"AGV卸货上报托盘={registeredPalno}，外检扫码={taskmodel.Palno}，不一致，以外检扫码为准", true);
+                    }
+                    // 外检已取到实际托盘号，清掉该站点的卸货登记，避免影响下一托
+                    ForkliftService.SetStationPallet(st.WmsStationName, "");
 
                     taskmodel.ApplyLocation = st.WmsStationName;//申请点（站点号）
 
@@ -1355,10 +1365,68 @@ namespace WCS_Services
                         throw new InvalidOperationException($"WMS托盘入库申请失败: {wmsToWcsReturn?.msgType} {wmsToWcsReturn?.msgText}");
                     }
 
-                    if (string.IsNullOrWhiteSpace(wmsToWcsReturn.WmsId) || string.IsNullOrWhiteSpace(wmsToWcsReturn.ToLocation))
-                        throw new InvalidOperationException("WMS入库申请成功回执缺少WmsId或ToLocation，无法创建首段搬运任务");
-                    if (!string.IsNullOrWhiteSpace(wmsToWcsReturn.WcsId) && wmsToWcsReturn.WcsId != taskmodel.WcsId)
-                        throw new InvalidOperationException($"WMS入库申请回执WcsId不匹配: 请求={taskmodel.WcsId}, 回执={wmsToWcsReturn.WcsId}");
+                    // nan_T 2026-12-12：场景二 WMS 未返回通道号，说明托盘未组盘。
+                    // 先上报入库回退通知；回退成功后再把该入库站点在 TES 的流向切换为出库，等待人工处理。
+                    // 注意：必须先判断 ToLocation，避免 WMS 同时不返回 WmsId 时漏掉回退通知。
+                    if (string.IsNullOrWhiteSpace(wmsToWcsReturn.ToLocation))
+                    {
+                        string ungroupedPort = !string.IsNullOrWhiteSpace(st.WmsStationName)
+                            ? st.WmsStationName
+                            : content.StationCode;
+
+                        WriteLog($"WMS未返回通道号，托盘未组盘: palno={taskmodel.Palno}, 接驳口={ungroupedPort}", true);
+
+                        bool rollbackSuccess = false;
+                        try
+                        {
+                            WmsSimpleReturn backReturn = await PostPalletReturn(new PalletReturnModel
+                            {
+                                WcsId = taskmodel.WcsId,
+                                Palno = taskmodel.Palno,
+                                OutPort = ungroupedPort,
+                                Reason = "WMS未返回通道号，托盘未组盘"
+                            });
+                            rollbackSuccess = backReturn != null && backReturn.msgType == "S";
+                            WriteLog($"托盘未组盘，入库回退通知: palno={taskmodel.Palno}, 接驳口={ungroupedPort}, WMS返回={backReturn?.msgType} {backReturn?.msgText}");
+                        }
+                        catch (Exception backEx)
+                        {
+                            WriteLog($"托盘未组盘，入库回退通知失败: palno={taskmodel.Palno}, 异常={backEx.Message}", true);
+                        }
+
+                        string inboundStationCode = !string.IsNullOrWhiteSpace(st.StationCode)
+                            ? st.StationCode
+                            : content.StationCode;
+
+                        if (rollbackSuccess)
+                        {
+                            // 只有 WMS 已受理回退并下发返线任务，才把站点切为出库，避免托盘仍在牙叉机时被当作可用出库口
+                            try
+                            {
+                                StationReturn switchResult = setStationStatus(new TessetStationStatus
+                                {
+                                    stationCode = inboundStationCode,
+                                    status = 11
+                                });
+                                WriteLog($"托盘未组盘，入库站点{inboundStationCode}流向切换为出库: {switchResult?.ReturnUserMsg}");
+                            }
+                            catch (Exception switchEx)
+                            {
+                                WriteLog($"托盘未组盘，入库站点{inboundStationCode}流向切换失败: {switchEx.Message}", true);
+                            }
+                        }
+                        else
+                        {
+                            WriteLog($"托盘未组盘，入库回退未成功，站点{inboundStationCode}保持入库流向，等待人工处理", true);
+                        }
+
+                        throw new InvalidOperationException(rollbackSuccess
+                            ? "WMS未返回通道号，托盘未组盘；已上报入库回退并切换入库站点为出库流向"
+                            : "WMS未返回通道号，托盘未组盘；入库回退未成功，站点保持入库流向，请人工处理");
+                    }
+
+                    if (string.IsNullOrWhiteSpace(wmsToWcsReturn.WmsId))
+                        throw new InvalidOperationException("WMS入库申请成功回执缺少WmsId，无法创建首段搬运任务");
 
                     existingTask = TaskDbContext.GetInspectionInboundTask(taskmodel.WcsId, wmsToWcsReturn.WmsId);
                     if (existingTask != null)
@@ -1415,26 +1483,36 @@ namespace WCS_Services
                 }
                 else
                 {
-                    // nan_T 2026-12-12：外检未通过或光电异常，托盘退回牙叉机，
-                    // 上报 WMS 回退托盘号；WMS 删除原二段任务并下发 AGV 回产线任务。
+                    // nan_T 2026-12-12：场景一 TES 上报外检失败，托盘退回立库接驳口，
+                    // 上报 WMS 入库回退通知；WMS 归档原入库任务并下发 AGV 返线任务。
                     string backPalno = content.Signal.BarCode;
                     if (!string.IsNullOrWhiteSpace(backPalno))
                     {
                         try
                         {
+                            Stationstatus backStation = StationstatusCollection.DataList
+                                .FirstOrDefault(x => x.TesCheckName == content.StationCode)
+                                ?? StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == content.StationCode);
+                            string outPort = !string.IsNullOrWhiteSpace(backStation?.WmsStationName)
+                                ? backStation.WmsStationName
+                                : content.StationCode;
+
+                            // nan_T 2026-12-12：托盘已退回，清掉 AGV 卸货登记
+                            ForkliftService.SetStationPallet(outPort, "");
+
                             WmsSimpleReturn backReturn = await PostPalletReturn(new PalletReturnModel
                             {
                                 WcsId = $"WCS{model.MessageID}",
-                                StationCode = content.StationCode,
                                 Palno = backPalno,
-                                Reason = $"外检不通过(ErrorCode={content.Signal.ErrorCode})"
+                                OutPort = outPort,
+                                Reason = $"外检失败(ErrorCode={content.Signal.ErrorCode})"
                             });
-                            WriteLog($"托盘回退上报: palno={backPalno}, 站点={content.StationCode}, WMS返回={backReturn?.msgType} {backReturn?.msgText}");
+                            WriteLog($"入库回退通知: palno={backPalno}, 接驳口={outPort}, WMS返回={backReturn?.msgType} {backReturn?.msgText}");
                         }
                         catch (Exception backEx)
                         {
                             // 回退上报失败不能影响外检主流程异常处理
-                            WriteLog($"托盘回退上报失败: palno={backPalno}, 异常={backEx.Message}", true);
+                            WriteLog($"入库回退通知失败: palno={backPalno}, 异常={backEx.Message}", true);
                         }
                     }
                 }
@@ -2139,13 +2217,13 @@ namespace WCS_Services
         }
 
         /// <summary>
-        /// nan_T 2026-12-12：托盘回退上报（POST /api/WMS/PalletReturn）。
-        /// 外检未通过或光电异常导致入库任务未下发时，托盘退回牙叉机，上报具体托盘号，
-        /// 由 WMS 删除原二段任务并生成 AGV 回产线任务。
+        /// nan_T 2026-12-12：入库回退通知（POST /api/WMS/PalnoInboundRollback）。
+        /// 场景一：TES 上报外检失败；场景二：WMS 未返回通道号（托盘未组盘）。
+        /// WMS 收到后归档原立库入库任务、释放货位预占，并下发 AGV 返线任务。
         /// </summary>
         public async Task<WmsSimpleReturn> PostPalletReturn(PalletReturnModel model)
         {
-            return await PostWmsSimple("api/WMS/PalletReturn", model, "PostPalletReturn", "托盘回退上报");
+            return await PostWmsSimple("api/WMS/PalnoInboundRollback", model, "PostPalletReturn", "入库回退通知");
         }
 
         /// <summary>
@@ -2160,11 +2238,25 @@ namespace WCS_Services
 
         /// <summary>
         /// nan_T 2026-12-12：出库任务完成后上报托盘到位（YC）。失败只记日志，不影响任务主流程。
+        /// 配置了 AgvStations 时只对名单内的 WMS 站点上报，避免人工取货口被误派 AGV。
         /// </summary>
-        private async Task ReportPalletArrive(WCSTaskFinishModel taskmodel)
+        private async Task ReportPalletArrive(TescorrespondsWms trw, WCSTaskFinishModel taskmodel)
         {
             try
             {
+                List<string> agvStations = WCS_Helper.ConfigurationHelper.GetAgvStations();
+                if (agvStations.Count > 0)
+                {
+                    string wmsStation = StationstatusCollection.DataList
+                        .FirstOrDefault(x => x.StationCode == trw.TargetLocation)?.WmsStationName;
+                    if (string.IsNullOrWhiteSpace(wmsStation) || !agvStations.Contains(wmsStation))
+                    {
+                        WCS_Helper.LogHelper.Api("PostPalletArrive",
+                            $"站点{wmsStation ?? trw.TargetLocation}不在AGV接驳口名单，跳过YC上报");
+                        return;
+                    }
+                }
+
                 var arriveModel = new WCSTaskFinishModel
                 {
                     WcsId = taskmodel.WcsId,

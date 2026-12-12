@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using WCS_Common.Enums;
 
 namespace WCS_Helper
@@ -95,6 +97,24 @@ namespace WCS_Helper
             return string.IsNullOrWhiteSpace(writeConnection)
                 ? _configuration.GetConnectionString("DefaultConnection")
                 : writeConnection;
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-12：AGV 接驳口名单（WMS 站点名，逗号分隔）。
+        /// 出库完成后的 YC 到位上报只对这些站点发送；未配置时对所有站台式出库发送，保持原有行为。
+        /// </summary>
+        public static List<string> GetAgvStations()
+        {
+            string raw = _configuration["AgvStations"];
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return new List<string>();
+            }
+
+            return raw.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => x.Trim())
+                .Where(x => x.Length > 0)
+                .ToList();
         }
     }
 }

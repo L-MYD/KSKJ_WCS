@@ -38,7 +38,7 @@ namespace WCS_IServices
         /// <summary>LED 显示（/WMS/Bqs/LED）</summary>
         Task<WmsSimpleReturn> PostLed(LEDModel model);
 
-        /// <summary>nan_T 2026-12-12：托盘回退上报（/api/WMS/PalletReturn），外检未通过时上报回退托盘号</summary>
+        /// <summary>nan_T 2026-12-12：入库回退通知（/api/WMS/PalnoInboundRollback），外检失败或托盘未组盘时调用</summary>
         Task<WmsSimpleReturn> PostPalletReturn(PalletReturnModel model);
 
         /// <summary>nan_T 2026-12-12：托盘到位上报（/api/WMS/WCSTaskFinish，Statu=YC）</summary>

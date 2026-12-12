@@ -100,29 +100,30 @@ namespace WCS_Models.WMSModel
     }
 
     /// <summary>
-    /// nan_T 2026-12-12：托盘回退上报（WCS→WMS）。
-    /// 蓝图流程：外检未通过或光电异常导致入库任务未能下发时，托盘自动退回牙叉机，
-    ///           WCS 上报该托盘号；WMS 删除原二段任务并生成 AGV 回产线任务。
+    /// nan_T 2026-12-12：入库回退通知（WCS→WMS，POST /api/WMS/PalnoInboundRollback）。
+    /// 场景一：TES 上报外检失败；
+    /// 场景二：WMS 未返回通道号（托盘未组盘）。
+    /// WMS 将原立库入库任务归档为“入库回退”，释放货位预占，并下发 AGV 返线任务。
     /// </summary>
     public class PalletReturnModel
     {
         /// <summary>
-        /// WCS 流水号
+        /// 回退事件编号，最长 50 字节；每次回退用新编号，同一事件重试沿用原编号
         /// </summary>
         public string WcsId { get; set; }
 
         /// <summary>
-        /// 牙叉机 / 接驳口（TES 外检站点编码或 WMS 站点名）
-        /// </summary>
-        public string StationCode { get; set; }
-
-        /// <summary>
-        /// 回退的具体托盘号
+        /// 实际退回的托盘号，最长 50 字节
         /// </summary>
         public string Palno { get; set; }
 
         /// <summary>
-        /// 回退原因（外检不通过、光电异常等）
+        /// 退回的立库接驳口（OUT01/OUT02，兼容 IN01/IN02）
+        /// </summary>
+        public string OutPort { get; set; }
+
+        /// <summary>
+        /// 回退原因，最长 200 字节
         /// </summary>
         public string Reason { get; set; }
     }

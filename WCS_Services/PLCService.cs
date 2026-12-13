@@ -68,9 +68,19 @@ namespace WCS_Services
         // nan_T 2026-10-30：记录上一次已上报的联机状态，用于设备状态变化去重（协议要求触发时调用，不要频繁调用）
         private bool? _lastDeviceStatuOnline;
 
+        // nan_T 2026-12-13：牙叉机“低位 + 可以取货”上一周期状态，用于外检失败托盘回退的上升沿检测
+        private bool _forklift6001Ready;
+        private bool _forklift6004Ready;
+        private bool _forkliftReadErrorLogged;
+
         public PLCService(string PLCIP)
         {
-            _ConveInfo = ConveInfoColleciton.DataList.Find(x => x.PLCIP == PLCIP);
+            // nan_T 2026-12-13：PLC IP 以数据库 ConveInfo 表为准；未传入时取表里第一条有效配置
+            if (string.IsNullOrWhiteSpace(PLCIP))
+                PLCIP = PlcConfig.GetPlcIpAddress();
+
+            _ConveInfo = ConveInfoColleciton.DataList.FirstOrDefault(x =>
+                string.Equals((x.PLCIP ?? "").Trim(), PLCIP.Trim(), StringComparison.OrdinalIgnoreCase));
 
             if (_ConveInfo == null)
             {
@@ -442,7 +452,7 @@ namespace WCS_Services
                                             ConveSendMessCollection.Add(new ConveSendMess
                                             {
                                                 MessType = "TT",
-                                                PLCIP = "172.18.18.20",
+                                                PLCIP = PlcConfig.GetPlcIpAddress(),
                                                 FromLocation = dPJConveVisus[i].DeviceID,
                                                 ToLocation = dpjname,
                                                 StUintID = dPJConveVisus[i].Podid,
@@ -461,6 +471,22 @@ namespace WCS_Services
                                     }
                                 }
                             }
+
+                            // nan_T 2026-12-13：牙叉机数据块从块内偏移 0 开始再读一次（上面的读取从偏移 2 开始，
+                            // 取不到 6001 的 0.0~0.3 状态位），用于外检失败托盘退回牙叉机后的入库回退上报。
+                            var forkliftBuffer = new byte[ForkliftService.DbBlockLength];
+                            var forkliftReadResult = _s7Client.DBRead(_DB06Num, 0, forkliftBuffer.Length, forkliftBuffer);
+                            if (forkliftReadResult == 0)
+                            {
+                                _forkliftReadErrorLogged = false;
+                                CheckForkliftRollback(forkliftBuffer);
+                            }
+                            else if (!_forkliftReadErrorLogged)
+                            {
+                                // 采集循环 100ms 一轮，失败只记一次，恢复后重新允许记录，避免刷日志
+                                _forkliftReadErrorLogged = true;
+                                SaveErrToText("牙叉机状态读失败", $"ErrorCode:{forkliftReadResult}");
+                            }
                         }
                     }
                 }
@@ -476,6 +502,72 @@ namespace WCS_Services
                 }
 
                 await Task.Delay(100);
+            }
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-13：外检失败托盘回退检测。
+        /// TES 上报外检失败时按固定映射登记待回退托盘（6002→6001、6005→6004），PLC 自动把托盘退回牙叉机；
+        /// 当该牙叉机“低位 + 可以取货”由 false 变 true 时，调用 WMS 入库回退接口上报托盘号与外检失败原因。
+        /// </summary>
+        private void CheckForkliftRollback(byte[] forkliftBuffer)
+        {
+            List<ForkliftStateModel> states;
+            try
+            {
+                states = ForkliftService.ParseStates(forkliftBuffer, null);
+            }
+            catch (Exception ex)
+            {
+                SaveErrToText("牙叉机状态解析", ex.Message);
+                return;
+            }
+
+            foreach (ForkliftStateModel state in states)
+            {
+                bool ready = state.IsLow && state.CanPickup;
+                bool lastReady = state.ForkliftCode == ForkliftService.Forklift6001 ? _forklift6001Ready : _forklift6004Ready;
+
+                if (state.ForkliftCode == ForkliftService.Forklift6001)
+                    _forklift6001Ready = ready;
+                else
+                    _forklift6004Ready = ready;
+
+                // 只在 false → true 的上升沿处理，避免托盘停在牙叉机期间反复上报
+                if (!ready || lastReady) continue;
+
+                PalletReturnModel pending = ForkliftService.TakePendingRollback(state.ForkliftCode);
+                if (pending == null) continue;
+
+                string forkliftCode = state.ForkliftCode;
+                SaveLogText($"{_ConveInfo.PLCSymbol}:外检回退",
+                    $"牙叉机{forkliftCode}低位可取货，开始上报入库回退: palno={pending.Palno}, 接驳口={pending.OutPort}");
+
+                // 当前处于 PLC 采集锁内，回退上报放后台执行，避免阻塞 PLC 轮询
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        WmsSimpleReturn backReturn = await toTesApiService.PostPalletReturn(pending);
+                        if (backReturn != null && backReturn.msgType == "S")
+                        {
+                            SaveLogText($"{_ConveInfo.PLCSymbol}:外检回退",
+                                $"入库回退上报成功: palno={pending.Palno}, WMS返回={backReturn.msgType} {backReturn.msgText}");
+                        }
+                        else
+                        {
+                            // 上报失败重新登记，等牙叉机下一次上升到低位可取货时再试
+                            ForkliftService.SetPendingRollback(forkliftCode, pending);
+                            SaveErrToText("外检回退",
+                                $"入库回退上报失败: palno={pending.Palno}, WMS返回={backReturn?.msgType} {backReturn?.msgText}，已保留待回退登记");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        ForkliftService.SetPendingRollback(forkliftCode, pending);
+                        SaveErrToText("外检回退", $"入库回退上报异常: palno={pending.Palno}, {ex.Message}，已保留待回退登记");
+                    }
+                });
             }
         }
 

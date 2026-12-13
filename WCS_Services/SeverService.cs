@@ -195,6 +195,11 @@ namespace WCS_Services
         {
             if (SendMess == null) return;
 
+            // nan_T 2026-12-13：未指定 PLCIP 的指令统一用数据库 ConveInfo 配置的 PLC 地址补齐，
+            // 保证与 PLCService 的 _ConveIP 一致，避免指令因 PLCIP 不匹配永远发不出去。
+            if (string.IsNullOrWhiteSpace(SendMess.PLCIP))
+                SendMess.PLCIP = PlcConfig.GetPlcIpAddress();
+
             lock (_addLock)
             {
                 try

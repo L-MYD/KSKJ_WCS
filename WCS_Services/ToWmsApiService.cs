@@ -12,6 +12,7 @@ using WCS_Models.TESModel;
 using WCS_Models.WCSModel.LogModel;
 using WCS_Models.WCSModel;
 using WCS_Models.WMSModel;
+using WCS_Models.PLCModel;
 using WCS_Common.Helper;
 
 using WCS_IServices;
@@ -699,6 +700,37 @@ namespace WCS_Services
 
                 ForkliftService.SetStationPallet(stationKey, palno);
 
+                // nan_T 2026-12-13：AGV 卸货完成后给 PLC 下发 TO 指令，把托盘从牙叉机送入输送线。
+                // 映射：6001 → 6002，6004 → 6005。
+                string toTarget = null;
+                if (stationCode == ForkliftService.Forklift6001)
+                {
+                    toTarget = "6002";
+                }
+                else if (stationCode == ForkliftService.Forklift6004)
+                {
+                    toTarget = "6005";
+                }
+
+                if (toTarget != null)
+                {
+                    ConveSendMessCollection.Add(new ConveSendMess
+                    {
+                        MessType = "TO",
+                        PLCIP = PlcConfig.GetPlcIpAddress(),
+                        FromLocation = stationCode,
+                        ToLocation = toTarget,
+                        StUintID = palno,
+                        StUnitHeight = "",
+                        StUnitWeight = "",
+                        CanWrite = "01",
+                    });
+                }
+                else
+                {
+                    LogHelper.Api("agvUnload", $"接驳口{stationCode}不是牙叉机6001/6004，未生成TO指令", true);
+                }
+
                 LogsDbContext.Insert(new LogModel
                 {
                     UserType = "api",
@@ -707,7 +739,7 @@ namespace WCS_Services
                     Message = "AGV卸货完成上报",
                     Module = "ToWmsApiService",
                     Operation = "agvUnload",
-                    Details = $"WmsId: {model.WmsId}, WcsId: {model.WcsId}, 接驳口: {stationCode}, 托盘号: {palno}",
+                    Details = $"WmsId: {model.WmsId}, WcsId: {model.WcsId}, 接驳口: {stationCode}, 托盘号: {palno}, TO指令: {(toTarget != null ? $"{stationCode}→{toTarget}" : "未生成")}",
                     UserId = "System",
                     IpAddress = "System",
                     CreateTime = DateTimeHelper.CnNow,

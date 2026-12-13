@@ -100,6 +100,15 @@ namespace WCS_Helper
         }
 
         /// <summary>
+        /// nan_T 2026-12-13：PLC IP 的配置回退值（PLC:IPAddress）。
+        /// 主取值来自数据库 ConveInfo.PLCIP（见 WCS_Services.PlcConfig），本方法仅在库里未配置时使用。
+        /// </summary>
+        public static string GetPlcIpAddressFromConfig()
+        {
+            return (_configuration["PLC:IPAddress"] ?? "").Trim();
+        }
+
+        /// <summary>
         /// nan_T 2026-12-12：AGV 接驳口名单（WMS 站点名，逗号分隔）。
         /// 出库完成后的 YC 到位上报只对这些站点发送；未配置时对所有站台式出库发送，保持原有行为。
         /// </summary>

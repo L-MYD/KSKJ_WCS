@@ -14,9 +14,10 @@ namespace WCS_Models.PLCModel
         /// </summary>
         public string DataGuid { get; set; } = Guid.NewGuid().ToString("N");
         /// <summary>
-        /// PLC IP地址 一二楼输送线ip：172.18.18.20  自动入库口ip：10.101.86.53  手动出入库口ip：10.101.86.58
+        /// PLC IP地址。取值以数据库 ConveInfo.PLCIP 为准（WCS_Services.PlcConfig.GetPlcIpAddress()），
+        /// 必须与 PLCService 的 _ConveIP 一致；为空时由 ConveSendMessCollection.Add 自动补齐。
         /// </summary>
-        public string PLCIP { get; set; } = "172.18.18.20";
+        public string PLCIP { get; set; } = "";
 
         /// <summary>
         /// 消息类型

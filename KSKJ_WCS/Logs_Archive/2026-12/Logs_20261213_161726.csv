@@ -1,0 +1,28 @@
+﻿id,usertype,logtype,level,message,module,operation,details,userid,ipaddress,createtime,isarchived
+41,"plc","PLC日志","Info","PLC服务启动失败=>PLCServer [] 2026-11-12 14:55:01","PLC","PLC服务启动失败","","System","192.168.3.26",2026-11-12 14:55:01,"False"
+42,"http","HTTP Request","Info","开始处理容器搬运任务","ToWmsApiService","newMoveTask","任务参数: {""WmsId"":""T001"",""Palno"":""P001"",""FromLocation"":""A"",""ToLocation"":""B"",""IfPicking"":""0"",""Num"":""1"",""TaskType"":""01""}","System","System",2026-11-12 14:55:17,"False"
+43,"api","接口日志","Info","2026-11-12 14:55:17 - === 开始处理容器搬运任务 ===
+","API","newMoveTask","","System","192.168.3.26",2026-11-12 14:55:17,"False"
+44,"api","接口日志","Info","2026-11-12 14:55:17 - 容器号: P001, 任务ID: T001, 任务类型: 01
+","API","newMoveTask","","System","192.168.3.26",2026-11-12 14:55:17,"False"
+45,"api","接口日志","Info","2026-11-12 14:55:17 - 当前目标位置: B, 当前TES目标位置B,当前WMS初始位置: A,当前TES初始位置A, 任务ID: T001
+","API","newMoveTask","","System","192.168.3.26",2026-11-12 14:55:17,"False"
+46,"http","HTTP Request","Info","调用TES创建搬运任务API","ToTesApiService","CreateMoveTask","请求路径: http://192.168.3.26:8090/tes/apiv2/newMovePodTask
+完整请求参数JSON:
+{""Priority"":1,""SrcType"":1,""PodID"":""P001"",""BizID"":null,""ReplacePodTask"":0,""Destination"":""B"",""DesType"":0,""DesNodeID"":null,""DesStorageID"":null,""DesZoneCode"":null,""DesStationCodes"":null,""StoragePreference"":null,""TaskExt"":{""AutoToRest"":0},""DesExt"":{""Unload"":0},""BizExt"":null,""WarehouseID"":""HETU"",""RequestID"":""0000000343852130"",""RequestTime"":null,""ClientCode"":""WCS"",""TokenCode"":null,""Lang"":null,""LayoutID"":""600874436849041427""}","System","System",2026-11-12 14:55:17,"False"
+47,"api","接口日志","Info","2026-11-12 14:55:17 - 参数为：{""Priority"":1,""SrcType"":1,""PodID"":""P001"",""BizID"":null,""ReplacePodTask"":0,""Destination"":""B"",""DesType"":0,""DesNodeID"":null,""DesStorageID"":null,""DesZoneCode"":null,""DesStationCodes"":null,""StoragePreference"":null,""TaskExt"":{""AutoToRest"":0},""DesExt"":{""Unload"":0},""BizExt"":null,""WarehouseID"":""HETU"",""RequestID"":""0000000343852130"",""RequestTime"":null,""ClientCode"":""WCS"",""TokenCode"":null,""Lang"":null,""LayoutID"":""600874436849041427""}
+","API","D:\工作\KSKJ_WCS\KSKJ_WCS\bin\Debug\net8.0\Logs\CreateMoveTask_log.txt","","System","192.168.3.26",2026-11-12 14:55:17,"False"
+48,"http","HTTP Error","Error","TES创建搬运任务API系统异常","ToTesApiService","CreateMoveTask","异常信息: 由于目标计算机积极拒绝，无法连接。 [::ffff:192.168.3.26]:8090 (192.168.3.26:8090)
+堆栈跟踪:    at System.Net.HttpWebRequest.GetResponse()
+   at WCS_Services.ToTesApiService.CreateMoveTask(newMoveTaskModel model, DesExt desExt, TaskExt tempte) in D:\工作\KSKJ_WCS\WCS_Services\ToTesApiService.cs:line 187","System","System",2026-11-12 14:55:19,"False"
+49,"http","Business Error","Error","创建搬运任务失败","ToWmsApiService","newMoveTask","任务ID: T001, 容器号: P001, 错误信息: TES接口不可达","System","System",2026-11-12 14:55:19,"False"
+50,"api","接口日志","Info","2026-11-12 14:55:19 - 创建搬运任务失败: TES接口不可达
+","API","newMoveTask","","System","192.168.3.26",2026-11-12 14:55:19,"False"
+51,"api","接口日志","Error","API 请求失败已入重发表，Id=3，地址=http://192.168.3.26:8090/tes/apiv2/newMovePodTask，业务键=P001","API","重发记录","系统异常: 由于目标计算机积极拒绝，无法连接。 [::ffff:192.168.3.26]:8090 (192.168.3.26:8090)","System","192.168.3.26",2026-11-12 14:55:20,"False"
+52,"api","接口日志","Error","重发失败 Id=3 类型=CreateMoveTask 业务键=P001 第1次，30s 后再试","API","自动重发","由于目标计算机积极拒绝，无法连接。 (192.168.3.26:8090)","System","192.168.3.26",2026-11-12 14:56:05,"False"
+53,"api","接口日志","Error","重发失败 Id=3 类型=CreateMoveTask 业务键=P001 第2次，60s 后再试","API","自动重发","由于目标计算机积极拒绝，无法连接。 (192.168.3.26:8090)","System","192.168.3.26",2026-11-12 14:56:37,"False"
+54,"api","接口日志","Error","重发失败 Id=3 类型=CreateMoveTask 业务键=P001 第3次，120s 后再试","API","自动重发","由于目标计算机积极拒绝，无法连接。 (192.168.3.26:8090)","System","192.168.3.26",2026-11-12 14:57:39,"False"
+55,"api","接口日志","Error","重发失败 Id=3 类型=CreateMoveTask 业务键=P001 第4次，240s 后再试","API","自动重发","由于目标计算机积极拒绝，无法连接。 (192.168.3.26:8090)","System","192.168.3.26",2026-11-12 14:59:41,"False"
+56,"api","接口日志","Error","重发超过最大次数(5)转死信 Id=3 类型=CreateMoveTask 业务键=P001，需人工检查","API","自动重发-死信","由于目标计算机积极拒绝，无法连接。 (192.168.3.26:8090)","System","192.168.3.26",2026-11-12 15:03:43,"False"
+57,"plc","PLC日志","Info","PLC服务启动失败=>PLCServer [] 2026-11-12 17:06:04","PLC","PLC服务启动失败","","System","192.168.3.26",2026-11-12 17:06:04,"False"
+59,"plc","PLC日志","Info","PLC服务启动失败=>PLCServer [] 2026-11-12 17:07:08","PLC","PLC服务启动失败","","System","192.168.3.26",2026-11-12 17:07:08,"False"

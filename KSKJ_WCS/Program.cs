@@ -209,8 +209,8 @@ builder.Services.AddHttpContextAccessor();
 // 构造函数内部会启动 Recv/Send 后台循环；启动时由 app.Services.GetRequiredService<PLCService>() 强制触发构造。
 builder.Services.AddSingleton<PLCService>(provider =>
 {
-    var config = provider.GetRequiredService<IConfiguration>();
-    var ipAddress = config["PLC:IPAddress"] ?? "172.18.18.20";
+    // nan_T 2026-12-13：PLC IP 从数据库 ConveInfo 表读取，不在代码里写死
+    var ipAddress = WCS_Services.PlcConfig.GetPlcIpAddress();
     Console.WriteLine($"初始化PLC服务，IP地址: {ipAddress}");
     return new PLCService(ipAddress);
 });
@@ -218,6 +218,9 @@ builder.Services.AddSingleton<PLCService>(provider =>
 builder.Services.AddEndpointsApiExplorer();
 
 var app = builder.Build();
+
+// nan_T 2026-12-13：启动时检查数据库，按 EF 模型自动补齐缺失的表（只建表，不改已有表结构）
+WCS_Helper.DatabaseInitializer.EnsureTables();
 
 // nan_T 2026-09-23：强制解析 PLCService，触发其构造函数中的 Task.Run(Recv/Send) 后台循环
 app.Services.GetRequiredService<PLCService>();

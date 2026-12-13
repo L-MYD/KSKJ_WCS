@@ -13,9 +13,9 @@ namespace WCS_Models.PLCModel
         /// </summary>
         public string DataGuid { get; set; } = Guid.NewGuid().ToString("N");
         /// <summary>
-        /// PLC IP 地址
+        /// PLC IP 地址（以数据库 ConveInfo 表配置为准，代码不设默认值）
         /// </summary>
-        public string PLCIP { get; set; } = "172.18.18.20";
+        public string PLCIP { get; set; } = "";
         /// <summary>
         /// PLC 符号
         /// </summary>

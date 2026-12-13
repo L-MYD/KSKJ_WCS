@@ -20,7 +20,44 @@ namespace WCS_Services
         public const string Forklift6004 = "6004";
 
         // 6004 托盘码偏移 36.0 + String[30]（含 2 字节长度头）= 68
-        private const int DbLen = 68;
+        public const int DbBlockLength = 68;
+
+        /// <summary>
+        /// nan_T 2026-12-13：外检工位 → 牙叉机固定映射。
+        /// 外检失败后 PLC 将托盘退回牙叉机：6002 退 6001，6005 退 6004；其他工位（如 6008）返回 null。
+        /// </summary>
+        public static string GetForkliftByInspectionStation(string inspectionStationCode)
+        {
+            if (string.IsNullOrWhiteSpace(inspectionStationCode)) return null;
+            switch (inspectionStationCode.Trim())
+            {
+                case "6002": return Forklift6001;
+                case "6005": return Forklift6004;
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-13：外检失败待回退托盘登记（牙叉机编号 → 待上报 WMS 的入库回退信息）。
+        /// TES 上报外检失败时登记；PLC 采集循环检测到该牙叉机“低位 + 可以取货”由 false 变 true 后取出并上报。
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, PalletReturnModel> PendingRollbacks =
+            new ConcurrentDictionary<string, PalletReturnModel>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>登记待回退托盘（同一牙叉机只保留最新一条）。</summary>
+        public static void SetPendingRollback(string forkliftCode, PalletReturnModel model)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode) || model == null) return;
+            PendingRollbacks[forkliftCode.Trim()] = model;
+        }
+
+        /// <summary>取出并移除指定牙叉机的待回退登记，无登记返回 null。</summary>
+        public static PalletReturnModel TakePendingRollback(string forkliftCode)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return null;
+            PendingRollbacks.TryRemove(forkliftCode.Trim(), out PalletReturnModel model);
+            return model;
+        }
 
         /// <summary>接驳口 → 已卸货托盘号（AGV 卸货完成时由 WMS 上报）。</summary>
         private static readonly ConcurrentDictionary<string, string> StationPallets =
@@ -46,6 +83,19 @@ namespace WCS_Services
         /// <param name="forkliftCodes">需要查询的牙叉机编号，为空时返回全部</param>
         public static List<ForkliftStateModel> ReadStates(IEnumerable<string> forkliftCodes)
         {
+            return ParseStates(ReadForkliftBlock(), forkliftCodes);
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-13：解析牙叉机数据块，供 PLC 采集循环直接复用已读取的字节，避免重复连接 PLC。
+        /// </summary>
+        /// <param name="buffer">牙叉机数据块（从块内偏移 0 开始）</param>
+        /// <param name="forkliftCodes">需要解析的牙叉机编号，为空时返回全部</param>
+        public static List<ForkliftStateModel> ParseStates(byte[] buffer, IEnumerable<string> forkliftCodes)
+        {
+            if (buffer == null || buffer.Length < DbBlockLength)
+                throw new ArgumentException($"牙叉机数据块长度不足：期望至少 {DbBlockLength} 字节，实际 {buffer?.Length ?? 0}");
+
             List<string> codes = forkliftCodes?
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Select(x => x.Trim())
@@ -65,8 +115,6 @@ namespace WCS_Services
             {
                 throw new InvalidOperationException($"不支持的牙叉机编号: {string.Join(",", unknown)}，仅支持 6001 / 6004");
             }
-
-            byte[] buffer = ReadForkliftBlock();
 
             var result = new List<ForkliftStateModel>();
             foreach (string code in codes.Distinct())
@@ -100,10 +148,11 @@ namespace WCS_Services
             return result;
         }
 
-        /// <summary>连接 PLC 并读取牙叉机数据块（块号取 ConveInfo.DB6Num，现场为 102）。</summary>
+        /// <summary>连接 PLC 并读取牙叉机数据块（块号取 ConveInfo.DB6Num）。</summary>
         private static byte[] ReadForkliftBlock()
         {
-            var conveInfo = ConveInfoColleciton.DataList?.FirstOrDefault();
+            // nan_T 2026-12-13：PLC IP / DB 块号 / 机架槽号统一取数据库 ConveInfo 表
+            var conveInfo = PlcConfig.GetConveInfo();
             if (conveInfo == null)
             {
                 throw new InvalidOperationException("PLC未配置（ConveInfo表为空），无法读取牙叉机状态");
@@ -130,8 +179,8 @@ namespace WCS_Services
                     throw new InvalidOperationException($"PLC连接失败({conveInfo.PLCIP}): {client.ErrorText(connectResult)}");
                 }
 
-                var buffer = new byte[DbLen];
-                int readResult = client.DBRead(dbNum, 0, DbLen, buffer);
+                var buffer = new byte[DbBlockLength];
+                int readResult = client.DBRead(dbNum, 0, DbBlockLength, buffer);
                 if (readResult != 0)
                 {
                     throw new InvalidOperationException($"读取DB{dbNum}失败: {client.ErrorText(readResult)}");

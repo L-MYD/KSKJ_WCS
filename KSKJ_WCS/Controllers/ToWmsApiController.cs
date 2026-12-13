@@ -219,47 +219,6 @@ namespace WCS_Api.Controllers
         }
 
         /// <summary>
-        /// 修改流向
-        /// </summary>
-        [HttpPost("SetStationStatus")]
-        public async Task<IActionResult> SetStationStatus([FromBody] JObject jsonInput)
-        {
-            try
-            {
-                if (jsonInput == null)
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("请求体不能为空"));
-                }
-
-                if (!jsonInput.TryGetValue("stationCode", out var taskIDMess))
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 taskID 字段"));
-                }
-                if (!jsonInput.TryGetValue("status", out var priorityMess))
-                {
-                    return BadRequest(ToWcsPublicReturnValue.Error("缺少 priority 字段"));
-                }
-
-                var stationStatus = jsonInput.ToObject<TessetStationStatus>();
-                stationStatus.stationCode = StationstatusCollection.DataList.FirstOrDefault(x => x.WmsStationName == stationStatus.stationCode).StationCode;
-                StationReturn retrunMessage = toTesApiService.setStationStatus(stationStatus);
-                if (retrunMessage.ReturnUserMsg.Equals("成功"))
-                {
-                    return Ok(retrunMessage);
-                }
-                return BadRequest(ToWcsPublicReturnValue.Error($"修改流向失败: {retrunMessage.ReturnUserMsg}"));
-            }
-            catch (JsonException jsonEx)
-            {
-                return BadRequest(ToWcsPublicReturnValue.Error($"JSON解析错误: {jsonEx.Message}"));
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, ToWcsPublicReturnValue.Error($"系统错误: {ex.Message}"));
-            }
-        }
-
-        /// <summary>
         /// 重试任务
         /// </summary>
         [HttpPost("retryTask")]

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -240,45 +241,50 @@ namespace WCS_Api.Controllers
 
         /// <summary>
         /// 修改站点流向：WMS-->WCS-->TES
-        /// 请求地址：http://XXXXXXXXX/api/WCS/SetStationFlow
+        /// 请求地址：http://XXXXXXXXX/api/WCS/SetStationStatus
         /// 请求体与 TES 修改流向接口一致：
         /// { "stationCode": "OUT04", "status": 12, "ignoreChangeFlowCmd": 0 }
         /// status：11 出库、12 入库、1 禁用；stationCode 可传 WMS 站点名或 TES 站点编码。
         /// </summary>
-        /// <param name="model">站点流向修改参数</param>
-        [HttpPost("SetStationFlow")]
-        [InterfaceMessageLog("WMS", "model")]
-        public IActionResult SetStationFlow([FromBody] TessetStationStatus model)
+        /// <param name="jsonInput">站点流向修改参数</param>
+        [HttpPost("SetStationStatus")]
+        [InterfaceMessageLog("WMS", "jsonInput")]
+        public IActionResult SetStationStatus([FromBody] JObject jsonInput)
         {
             try
             {
-                if (model == null)
+                if (jsonInput == null)
                 {
-                    return WmsJson(new StationFlowSetReturn
-                    {
-                        msgType = "F",
-                        msgText = "请求体不能为空"
-                    }, 400);
+                    return WmsJson(new WcsReturn { msgType = "F", msgText = "请求体不能为空" }, 400);
                 }
 
-                var result = toWmsApiService.setStationFlow(model);
-                return WmsJson(result, result.msgType == "E" ? 500 : result.msgType == "F" ? 400 : 200);
+                if (!jsonInput.TryGetValue("stationCode", out var stationCodeToken) || string.IsNullOrWhiteSpace(stationCodeToken?.ToString()))
+                {
+                    return WmsJson(new WcsReturn { msgType = "F", msgText = "缺少 stationCode 字段" }, 400);
+                }
+                if (!jsonInput.TryGetValue("status", out var statusToken) || string.IsNullOrWhiteSpace(statusToken?.ToString()))
+                {
+                    return WmsJson(new WcsReturn { msgType = "F", msgText = "缺少 status 字段" }, 400);
+                }
+
+                var stationStatus = jsonInput.ToObject<TessetStationStatus>();
+                StationFlowSetReturn flowResult = toWmsApiService.setStationFlow(stationStatus);
+
+                var result = new WcsReturn
+                {
+                    msgType = flowResult.msgType,
+                    msgText = flowResult.msgType == "S" ? "成功" : flowResult.msgText
+                };
+
+                return WmsJson(result, flowResult.msgType == "E" ? 500 : flowResult.msgType == "F" ? 400 : 200);
             }
             catch (JsonException jsonEx)
             {
-                return WmsJson(new StationFlowSetReturn
-                {
-                    msgType = "F",
-                    msgText = $"JSON解析错误: {jsonEx.Message}"
-                }, 400);
+                return WmsJson(new WcsReturn { msgType = "F", msgText = $"JSON解析错误: {jsonEx.Message}" }, 400);
             }
             catch (Exception ex)
             {
-                return WmsJson(new StationFlowSetReturn
-                {
-                    msgType = "E",
-                    msgText = $"系统错误: {ex.Message}"
-                }, 500);
+                return WmsJson(new WcsReturn { msgType = "E", msgText = $"系统错误: {ex.Message}" }, 500);
             }
         }
 

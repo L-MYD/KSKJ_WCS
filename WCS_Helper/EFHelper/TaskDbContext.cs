@@ -215,6 +215,75 @@ namespace WCS_Helper.Mapper
             return context.TescorrespondsWms.FirstOrDefault(t => t.WmsTaskID == wmsId);
         }
 
+        /// <summary>
+        /// nan_T 2026-12-13：统计终点为指定站点、且仍在 TES 在途的任务数（未到拣选点/未出库完成/未取消/未异常）。
+        /// 拣选口只有 4 个 + 2 个等待位，终点为拣选口的任务达到 6 个时，新任务转待下发队列。
+        /// </summary>
+        public static int CountActiveTasksToTargets(IEnumerable<string> targetLocations)
+        {
+            List<string> targets = targetLocations?
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
+            if (targets == null || targets.Count == 0) return 0;
+
+            using var context = CreateDbContext();
+            return context.TescorrespondsWms.Count(t => targets.Contains(t.TargetLocation)
+                && t.Statu != "到达拣选点" && t.Statu != "输送机出库完成"
+                && t.Statu != "已取消" && t.Statu != "其它异常");
+        }
+
+        /// <summary>nan_T 2026-12-13：按 WMS 任务号查询拣选待下发记录，不存在返回 null。</summary>
+        public static SortingPendingTask GetSortingPendingTask(string wmsId)
+        {
+            if (string.IsNullOrWhiteSpace(wmsId)) return null;
+            using var context = CreateDbContext();
+            return context.SortingPendingTasks.FirstOrDefault(t => t.WmsId == wmsId);
+        }
+
+        /// <summary>nan_T 2026-12-13：取最早入队的一条拣选待下发记录。</summary>
+        public static SortingPendingTask GetOldestSortingPendingTask()
+        {
+            using var context = CreateDbContext();
+            return context.SortingPendingTasks
+                .OrderBy(t => t.CreationTime).ThenBy(t => t.Id)
+                .FirstOrDefault();
+        }
+
+        /// <summary>nan_T 2026-12-13：拣选任务入待下发队列，返回记录 id，失败返回 0。</summary>
+        public static int InsertSortingPendingTask(SortingPendingTask task)
+        {
+            try
+            {
+                using var context = CreateDbContext();
+                context.SortingPendingTasks.Add(task);
+                context.SaveChanges();
+                return task.Id;
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error(nameof(InsertSortingPendingTask), "InsertSortingPendingTask", "拣选任务入待下发队列失败",
+                    details: $"Data={JsonConvert.SerializeObject(task)} | Reason={ex.Message}");
+                return 0;
+            }
+        }
+
+        /// <summary>nan_T 2026-12-13：删除一条拣选待下发记录（补发前先删，避免重复下发）。</summary>
+        public static int DeleteSortingPendingTask(int id)
+        {
+            try
+            {
+                using var context = CreateDbContext();
+                return context.SortingPendingTasks.Where(t => t.Id == id).ExecuteDelete();
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error(nameof(DeleteSortingPendingTask), "DeleteSortingPendingTask", "删除拣选待下发记录失败",
+                    details: $"Id={id} | Reason={ex.Message}");
+                return 0;
+            }
+        }
+
         public static Stationstatus SaveSortingTaskWithReservation(TescorrespondsWms task,
             string stationCode, string expectedStatus)
         {

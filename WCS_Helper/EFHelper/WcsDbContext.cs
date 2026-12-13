@@ -27,6 +27,9 @@ public class WcsDbContext : DbContext
     public DbSet<LogModel> Logs { get; set; }
     public DbSet<EmptyPodIDApply> EmptyPodIDApply { get; set; }
 
+    // nan_T 2026-12-13：拣选待下发任务表（4个拣选口+2个等待位，最多同时下发6个拣选任务）
+    public DbSet<SortingPendingTask> SortingPendingTasks { get; set; }
+
     // nan_T 2026-11-07：SeverService 中通过 WcsSQLServer 直连的表，统一纳入 EF 管理
     public DbSet<ConveInfo> ConveInfo { get; set; }
     public DbSet<ConveSendMess> ConveSendMess { get; set; }
@@ -218,6 +221,23 @@ public class WcsDbContext : DbContext
         {
             entity.ToTable("EmptyPodIDApply");
             entity.HasKey(e => e.PodID); // 假设 id 是主键
+        });
+
+        // nan_T 2026-12-13：拣选待下发任务表
+        modelBuilder.Entity<SortingPendingTask>(entity =>
+        {
+            entity.ToTable("sorting_pending_task");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityColumn();
+            entity.Property(e => e.WmsId).HasColumnName("wms_id");
+            entity.Property(e => e.Palno).HasColumnName("palno");
+            entity.Property(e => e.FromLocation).HasColumnName("from_location");
+            entity.Property(e => e.ToLocation).HasColumnName("to_location");
+            entity.Property(e => e.IfPicking).HasColumnName("if_picking");
+            entity.Property(e => e.Num).HasColumnName("num");
+            entity.Property(e => e.TaskType).HasColumnName("task_type");
+            entity.Property(e => e.CreationTime).HasColumnName("creation_time");
+            entity.HasIndex(e => e.WmsId).IsUnique();
         });
 
         // nan_T 2026-11-07：SeverService 直连表纳入 EF

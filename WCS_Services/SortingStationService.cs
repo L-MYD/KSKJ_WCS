@@ -12,6 +12,8 @@ namespace WCS_Services
     public static class SortingStationService
     {
         public const string PickingTaskType = "拣选出库任务";
+        /// <summary>nan_T 2026-12-13：TES 侧只有 4 个拣选口和 2 个等待位，最多同时下发 6 个拣选任务。</summary>
+        public const int MaxPickingTasks = 6;
         private static readonly string[] StationNames = { "OUT04", "OUT05", "OUT06", "OUT07" };
         // 串行处理判重、选站、落库和派单，避免并发收到同一 WmsId 时创建多条 TES 任务。
         private static readonly object DispatchLock = new object();
@@ -163,6 +165,40 @@ namespace WCS_Services
                             : Result(model, "S", "成功");
                     }
 
+                    // nan_T 2026-12-13：只有终点是拣选口的任务（拣选出库、下发到拣选口的紧急出库）才受
+                    // TES 同时承载上限（4 个拣选口 + 2 个等待位）限制；回库等其它任务不限制。
+                    // 拣选出库的终点由 WCS 选口，一定落在拣选口；紧急出库按 WMS 指定站点判断。
+                    bool toPickingPort = !returning && (picking || FindStation(model.ToLocation) != null);
+                    if (toPickingPort)
+                    {
+                        if (TaskDbContext.GetSortingPendingTask(model.WmsId) != null)
+                        {
+                            LogHelper.Api(nameof(CreateTask), $"终点为拣选口的任务已在待下发队列，跳过重复入队: WmsId={model.WmsId}, 托盘={model.Palno}");
+                            return Result(model, "S", "任务已在待下发队列，等待空位后自动下发");
+                        }
+                        int activePicking = CountActivePickingPortTasks();
+                        if (activePicking >= MaxPickingTasks)
+                        {
+                            int pendingId = TaskDbContext.InsertSortingPendingTask(new SortingPendingTask
+                            {
+                                WmsId = model.WmsId,
+                                Palno = model.Palno,
+                                FromLocation = model.FromLocation,
+                                ToLocation = model.ToLocation,
+                                IfPicking = model.IfPicking,
+                                Num = model.Num,
+                                TaskType = model.TaskType,
+                                CreationTime = DateTimeHelper.CnNow
+                            });
+                            if (pendingId <= 0)
+                                throw new InvalidOperationException("任务加入拣选口待下发队列失败，未向TES派单");
+                            LogHelper.Api(nameof(CreateTask),
+                                $"终点为拣选口的任务已达TES上限{MaxPickingTasks}个（在途{activePicking}个），转待下发队列: " +
+                                $"WmsId={model.WmsId}, 托盘={model.Palno}, 任务类型={type}, 队列记录={pendingId}");
+                            return Result(model, "S", "任务已受理，终点为拣选口且已达上限，已加入待下发队列");
+                        }
+                    }
+
                     // 紧急出库使用 WMS 指定的站点，回库的目标由通道或货位字典转换。
                     var targetStation = returning ? null : picking ? SelectStation() : FindStation(model.ToLocation);
                     string target = returning ? ResolveReturnTarget(model.ToLocation) : targetStation?.TesStationName;
@@ -231,6 +267,94 @@ namespace WCS_Services
                     return Result(model, "S", "成功");
                 }
                 catch (Exception ex) { return Result(model, "E", ex.Message); }
+            }
+        }
+
+        /// <summary>nan_T 2026-12-13：4 个拣选口对应的 TES 站点，用于统计终点为拣选口的在途任务。</summary>
+        private static List<string> PickingPortTesStations()
+        {
+            return StationNames
+                .Select(name => FindStation(name)?.TesStationName)
+                .Where(code => !string.IsNullOrWhiteSpace(code))
+                .Distinct()
+                .ToList();
+        }
+
+        /// <summary>nan_T 2026-12-13：终点为拣选口、仍在 TES 在途的任务数。</summary>
+        private static int CountActivePickingPortTasks()
+        {
+            return TaskDbContext.CountActiveTasksToTargets(PickingPortTesStations());
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-13：拣选口占用/释放（messageType=60）时补发拣选口待下发任务。
+        /// 每轮把终点为拣选口的在途任务补到 MaxPickingTasks 个为止，按入队时间先入先出。
+        /// </summary>
+        /// <param name="trigger">触发来源，仅用于日志</param>
+        public static void DispatchPendingTasks(string trigger)
+        {
+            lock (DispatchLock)
+            {
+                try
+                {
+                    int dispatched = 0;
+                    while (CountActivePickingPortTasks() < MaxPickingTasks)
+                    {
+                        SortingPendingTask pending = TaskDbContext.GetOldestSortingPendingTask();
+                        if (pending == null) break;
+
+                        // 先删队列记录再派单：CreateTask 会按 WmsId 查待下发队列判重，不删会把补发当成重复入队
+                        if (TaskDbContext.DeleteSortingPendingTask(pending.Id) <= 0)
+                        {
+                            LogHelper.Api(nameof(DispatchPendingTasks),
+                                $"删除待下发记录失败，本轮停止补发: id={pending.Id}, WmsId={pending.WmsId}", true);
+                            break;
+                        }
+
+                        WcsReturn result = CreateTask(new WMSTaskDisModel
+                        {
+                            WmsId = pending.WmsId,
+                            Palno = pending.Palno,
+                            FromLocation = pending.FromLocation,
+                            ToLocation = pending.ToLocation,
+                            IfPicking = pending.IfPicking,
+                            Num = pending.Num,
+                            TaskType = pending.TaskType
+                        });
+                        dispatched++;
+                        LogHelper.Api(nameof(DispatchPendingTasks),
+                            $"拣选口待下发补发（触发={trigger}）: WmsId={pending.WmsId}, 托盘={pending.Palno}, 结果={result.msgType} {result.msgText}");
+
+                        if (result.msgType == "E")
+                        {
+                            // 派单结果待核对：重新入队等下次站点消息再试；WmsId 唯一，重复派单会被判重拦截
+                            int requeueId = TaskDbContext.InsertSortingPendingTask(new SortingPendingTask
+                            {
+                                WmsId = pending.WmsId,
+                                Palno = pending.Palno,
+                                FromLocation = pending.FromLocation,
+                                ToLocation = pending.ToLocation,
+                                IfPicking = pending.IfPicking,
+                                Num = pending.Num,
+                                TaskType = pending.TaskType,
+                                CreationTime = pending.CreationTime
+                            });
+                            LogHelper.Api(nameof(DispatchPendingTasks),
+                                $"终点为拣选口的任务派单结果待核对，已重新入待下发队列: WmsId={pending.WmsId}, 队列记录={requeueId}", true);
+                            break;
+                        }
+                        // 参数冲突（F）无法自动重试，记录错误后丢弃队列记录
+                        if (result.msgType == "F") break;
+                        // 派单过程中又被重新排队（容量未释放）时停止本轮，避免死循环
+                        if (TaskDbContext.GetSortingPendingTask(pending.WmsId) != null) break;
+                    }
+                    if (dispatched > 0)
+                        LogHelper.Api(nameof(DispatchPendingTasks), $"本轮补发终点为拣选口的任务 {dispatched} 个（触发={trigger}）");
+                }
+                catch (Exception ex)
+                {
+                    LogHelper.Api(nameof(DispatchPendingTasks), $"拣选口待下发补发异常（触发={trigger}）: {ex.Message}", true);
+                }
             }
         }
 

@@ -38,6 +38,52 @@ namespace WCS_Services
         }
 
         /// <summary>
+        /// nan_T 2026-12-13：出库口 → 牙叉机映射。
+        /// 站点编码（或经 stationstatus 字典换算后的站点/外检编码）为 6001/6004 时返回牙叉机编号，否则返回 null（人工取货口）。
+        /// </summary>
+        public static string GetForkliftByStation(string stationCode)
+        {
+            if (string.IsNullOrWhiteSpace(stationCode)) return null;
+            string code = stationCode.Trim();
+            if (code == Forklift6001 || code == Forklift6004) return code;
+
+            var station = StationstatusCollection.DataList?.FirstOrDefault(x =>
+                (x.StationCode ?? "").Trim() == code
+                || (x.WmsStationName ?? "").Trim() == code
+                || (x.TesCheckName ?? "").Trim() == code);
+            if (station == null) return null;
+
+            foreach (string candidate in new[] { station.StationCode, station.TesCheckName })
+            {
+                string candidateCode = (candidate ?? "").Trim();
+                if (candidateCode == Forklift6001 || candidateCode == Forklift6004) return candidateCode;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-13：待上报的托盘到位（YC）登记（牙叉机编号 → 待报内容）。
+        /// 出库任务完成时登记，PLC 采集循环检测到该牙叉机“低位 + 可以取货”由 false 变 true 后再上报 WMS。
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, WCSTaskFinishModel> PendingArrives =
+            new ConcurrentDictionary<string, WCSTaskFinishModel>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>登记待上报的 YC（同一牙叉机只保留最新一条）。</summary>
+        public static void SetPendingArrive(string forkliftCode, WCSTaskFinishModel model)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode) || model == null) return;
+            PendingArrives[forkliftCode.Trim()] = model;
+        }
+
+        /// <summary>取出并移除指定牙叉机的待上报 YC，无登记返回 null。</summary>
+        public static WCSTaskFinishModel TakePendingArrive(string forkliftCode)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return null;
+            PendingArrives.TryRemove(forkliftCode.Trim(), out WCSTaskFinishModel model);
+            return model;
+        }
+
+        /// <summary>
         /// nan_T 2026-12-13：外检失败待回退托盘登记（牙叉机编号 → 待上报 WMS 的入库回退信息）。
         /// TES 上报外检失败时登记；PLC 采集循环检测到该牙叉机“低位 + 可以取货”由 false 变 true 后取出并上报。
         /// </summary>

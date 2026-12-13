@@ -1379,25 +1379,29 @@ namespace WCS_Services
                     if (string.IsNullOrWhiteSpace(wmsToWcsReturn.ToLocation))
                     {
                         // nan_T 2026-12-13：外检工位 6002/6005 的 WMS 入库失败（未返回通道号）时，
-                        // 直接给 PLC 写一条 TO 指令把托盘退回牙叉机（6002→6001、6005→6004），
-                        // 按约定不调用 /api/WMS/PalnoInboundRollback。
+                        // 先把该工位在 TES 的流向切换为出库，再下发一条 TES 搬运任务把托盘退回牙叉机
+                        // （6002→6001、6005→6004），按约定不调用 /api/WMS/PalnoInboundRollback。
                         string inspectionStation = (content.StationCode ?? "").Trim();
                         string rollbackForklift = ForkliftService.GetForkliftByInspectionStation(inspectionStation);
                         if (rollbackForklift != null)
                         {
-                            ConveSendMessCollection.Add(new ConveSendMess
+                            try
                             {
-                                MessType = "TO",
-                                PLCIP = PlcConfig.GetPlcIpAddress(),
-                                FromLocation = inspectionStation,
-                                ToLocation = rollbackForklift,
-                                StUintID = taskmodel.Palno,
-                                StUnitHeight = "",
-                                StUnitWeight = "",
-                                CanWrite = "01",
-                            });
-                            WriteLog($"WMS未返回通道号，外检工位{inspectionStation}下发TO指令退回牙叉机{rollbackForklift}: palno={taskmodel.Palno}", true);
-                            throw new InvalidOperationException($"WMS未返回通道号，托盘未组盘；已下发TO指令 {inspectionStation}→{rollbackForklift} 退回牙叉机，不调用入库回退接口");
+                                StationReturn switchResult = setStationStatus(new TessetStationStatus
+                                {
+                                    stationCode = inspectionStation,
+                                    status = 11
+                                });
+                                WriteLog($"WMS未返回通道号，外检工位{inspectionStation}流向切换为出库: {switchResult?.ReturnUserMsg}");
+                            }
+                            catch (Exception switchEx)
+                            {
+                                WriteLog($"WMS未返回通道号，外检工位{inspectionStation}流向切换失败: {switchEx.Message}", true);
+                            }
+
+                            await CreateTesReturnTask(model, taskmodel.Palno, inspectionStation, rollbackForklift,
+                                "WMS未返回通道号，托盘未组盘", "InspectionReturnTask");
+                            throw new InvalidOperationException($"WMS未返回通道号，托盘未组盘；已将{inspectionStation}切换为出库流向并下发TES返回任务 {inspectionStation}→{rollbackForklift}，不调用入库回退接口");
                         }
 
                         string ungroupedPort = !string.IsNullOrWhiteSpace(st.WmsStationName)
@@ -1654,13 +1658,28 @@ namespace WCS_Services
 
         /// <summary>
         /// nan_T 2026-12-13：检测设备外检失败时给 TES 下发返回搬运任务。
-        /// 固定从 siaz-H-01 搬到 sion-H-01，DesExt.Unload=1（到达后放下托盘，必须传），
-        /// 并写入 TescorrespondsWms 供后续任务状态回调匹配。
+        /// 固定从 siaz-H-01 搬到 sion-H-01。
         /// </summary>
         /// <param name="model">TES 外检消息头</param>
         /// <param name="palno">实际退回的托盘号</param>
         /// <param name="reason">外检失败原因</param>
         private Task CreateInspectionFailReturnTask(ToWcsPublicParameters model, string palno, string reason)
+        {
+            return CreateTesReturnTask(model, palno, InspectionReturnFrom, InspectionReturnTo, reason, "InspectionReturnTask");
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-13：通用 TES 返回搬运任务（WCS 触发，没有 WMS 任务号）。
+        /// DesExt.Unload=1（到达后放下托盘，必须传），并写入 TescorrespondsWms 供后续任务状态回调匹配。
+        /// </summary>
+        /// <param name="model">TES 外检消息头</param>
+        /// <param name="palno">退回的托盘号</param>
+        /// <param name="fromPosition">退回起点（外检工位）</param>
+        /// <param name="toPosition">退回终点（牙叉机）</param>
+        /// <param name="reason">退回原因</param>
+        /// <param name="logOperation">日志操作名</param>
+        private Task CreateTesReturnTask(ToWcsPublicParameters model, string palno, string fromPosition,
+            string toPosition, string reason, string logOperation)
         {
             string wcsId = $"WCS{model.MessageID}";
             TescorrespondsWms existing = TaskDbContext.GetInspectionInboundTask(wcsId);
@@ -1668,13 +1687,13 @@ namespace WCS_Services
             {
                 if (existing.Podid != palno || string.IsNullOrWhiteSpace(existing.TesTaskID))
                     throw new InvalidOperationException($"外检流水{wcsId}已有返回任务记录，状态={existing.Statu}，请核对TES任务后处理，不自动重复派单");
-                WCS_Helper.LogHelper.Api("InspectionReturnTask",
-                    $"检测设备外检失败返回任务已下发，跳过重复派单: palno={palno}, TES任务={existing.TesTaskID}");
+                WCS_Helper.LogHelper.Api(logOperation,
+                    $"返回搬运任务已下发，跳过重复派单: palno={palno}, TES任务={existing.TesTaskID}");
                 return Task.CompletedTask;
             }
 
-            WCS_Helper.LogHelper.Api("InspectionReturnTask",
-                $"检测设备外检失败，下发TES返回搬运任务: palno={palno}, {InspectionReturnFrom}→{InspectionReturnTo}, 原因={reason}");
+            WCS_Helper.LogHelper.Api(logOperation,
+                $"下发TES返回搬运任务: palno={palno}, {fromPosition}→{toPosition}, 原因={reason}");
 
             var returnTask = new TescorrespondsWms
             {
@@ -1683,25 +1702,25 @@ namespace WCS_Services
                 WmsTaskID = wcsId,
                 TesTaskID = "",
                 WmsTaskType = "回库任务",
-                CurrentPosition = InspectionReturnFrom,
-                TargetLocation = InspectionReturnTo,
+                CurrentPosition = fromPosition,
+                TargetLocation = toPosition,
                 Podid = palno,
                 Statu = "首段任务创建中",
                 CreationTime = DateTimeHelper.CnNow
             };
             if (TaskDbContext.InsertDataAsync(returnTask) <= 0)
-                throw new InvalidOperationException("保存检测设备外检失败返回任务记录失败，未调用TES创建任务");
+                throw new InvalidOperationException("保存返回搬运任务记录失败，未调用TES创建任务");
 
             newMoveTaskModel tesModel = new newMoveTaskModel
             {
                 wmsId = wcsId,
                 podId = palno,
-                currentPosition = InspectionReturnFrom,
-                desPosition = InspectionReturnTo,
+                currentPosition = fromPosition,
+                desPosition = toPosition,
                 wmsTaskMessType = "03",
                 priority = 3
             };
-            // Unload=1：到达 sion-H-01 后放下托盘，不能漏传
+            // Unload=1：到达后退回位置后放下托盘，不能漏传
             TaskReqsonModel tesResult = CreateMoveTask(tesModel,
                 new DesExt { Unload = 1 }, new TaskExt { AutoToRest = 1 });
             if (tesResult == null || tesResult.returnCode != 0 || tesResult.data == null || tesResult.data.taskID <= 0)
@@ -1712,8 +1731,8 @@ namespace WCS_Services
             if (TaskDbContext.UpdateStatusAsync(returnTask) <= 0)
                 throw new InvalidOperationException($"TES返回搬运任务{returnTask.TesTaskID}已创建，但任务关联保存失败，请核对后补录，不要重复派单");
 
-            WCS_Helper.LogHelper.Api("InspectionReturnTask",
-                $"检测设备外检失败返回任务创建成功: palno={palno}, TES任务={returnTask.TesTaskID}, {InspectionReturnFrom}→{InspectionReturnTo}, Unload=1");
+            WCS_Helper.LogHelper.Api(logOperation,
+                $"返回搬运任务创建成功: palno={palno}, TES任务={returnTask.TesTaskID}, {fromPosition}→{toPosition}, Unload=1");
             return Task.CompletedTask;
         }
 
@@ -2372,6 +2391,7 @@ namespace WCS_Services
         /// <summary>
         /// nan_T 2026-12-12：出库任务完成后上报托盘到位（YC）。失败只记日志，不影响任务主流程。
         /// 配置了 AgvStations 时只对名单内的 WMS 站点上报，避免人工取货口被误派 AGV。
+        /// nan_T 2026-12-13：接驳口（6001/6004）先登记待报，等 PLC 报牙叉机「低位 + 可以取货」为 TRUE 后再发 YC。
         /// </summary>
         private async Task ReportPalletArrive(TescorrespondsWms trw, WCSTaskFinishModel taskmodel)
         {
@@ -2397,6 +2417,17 @@ namespace WCS_Services
                     Palno = taskmodel.Palno,
                     Statu = "YC"
                 };
+
+                // nan_T 2026-12-13：AGV 接驳口出库，等牙叉机「低位 + 可以取货」都为 TRUE 再报 YC，
+                // 避免托盘还没落到接驳口 WMS 就派 AGV。人工取货口无牙叉机映射时仍立即上报。
+                string forkliftCode = ForkliftService.GetForkliftByStation(trw.TargetLocation);
+                if (forkliftCode != null)
+                {
+                    ForkliftService.SetPendingArrive(forkliftCode, arriveModel);
+                    WCS_Helper.LogHelper.Api("PostPalletArrive",
+                        $"托盘到位(YC)待上报：等待牙叉机{forkliftCode}低位+可以取货, wmsId={arriveModel.WmsId}, palno={arriveModel.Palno}");
+                    return;
+                }
 
                 WmsSimpleReturn result = await PostPalletArrive(arriveModel);
                 WCS_Helper.LogHelper.Api("PostPalletArrive", $"托盘到位(YC)上报: wmsId={arriveModel.WmsId}, palno={arriveModel.Palno}, 返回={result?.msgType} {result?.msgText}");

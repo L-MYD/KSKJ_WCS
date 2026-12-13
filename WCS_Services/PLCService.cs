@@ -536,12 +536,64 @@ namespace WCS_Services
                 // 只在 false → true 的上升沿处理，避免托盘停在牙叉机期间反复上报
                 if (!ready || lastReady) continue;
 
+                // nan_T 2026-12-13：出库托盘到位，牙叉机低位+可以取货后补报 YC，WMS 据此派 AGV
+                WCSTaskFinishModel pendingArrive = ForkliftService.TakePendingArrive(state.ForkliftCode);
+                if (pendingArrive != null)
+                {
+                    string arriveForklift = state.ForkliftCode;
+                    SaveLogText($"{_ConveInfo.PLCSymbol}:YC上报",
+                        $"牙叉机{arriveForklift}低位可取货，上报托盘到位(YC): palno={pendingArrive.Palno}, wmsId={pendingArrive.WmsId}");
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            WmsSimpleReturn arriveReturn = await toTesApiService.PostPalletArrive(pendingArrive);
+                            if (arriveReturn != null && arriveReturn.msgType == "S")
+                            {
+                                SaveLogText($"{_ConveInfo.PLCSymbol}:YC上报",
+                                    $"托盘到位(YC)上报成功: palno={pendingArrive.Palno}, WMS返回={arriveReturn.msgType} {arriveReturn.msgText}");
+                            }
+                            else
+                            {
+                                // 上报失败重新登记，等牙叉机下一次到达低位可取货再试
+                                ForkliftService.SetPendingArrive(arriveForklift, pendingArrive);
+                                SaveErrToText("YC上报",
+                                    $"托盘到位(YC)上报失败: palno={pendingArrive.Palno}, WMS返回={arriveReturn?.msgType} {arriveReturn?.msgText}，已保留待上报登记");
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            ForkliftService.SetPendingArrive(arriveForklift, pendingArrive);
+                            SaveErrToText("YC上报", $"托盘到位(YC)上报异常: palno={pendingArrive.Palno}, {ex.Message}，已保留待上报登记");
+                        }
+                    });
+                }
+
                 PalletReturnModel pending = ForkliftService.TakePendingRollback(state.ForkliftCode);
                 if (pending == null) continue;
 
                 string forkliftCode = state.ForkliftCode;
+
+                // nan_T 2026-12-13：先比对 PLC 读到的牙叉机托盘码与登记的待回退托盘号，
+                // 避免牙叉机上停着别的托盘时误报本次入库回退。
+                string plcPalno = (state.Palno ?? "").Trim();
+                string registeredPalno = (pending.Palno ?? "").Trim();
+                if (!string.IsNullOrEmpty(plcPalno) && !string.Equals(plcPalno, registeredPalno, StringComparison.OrdinalIgnoreCase))
+                {
+                    // 不是登记的托盘：保留登记，等真正的托盘到位（下一次上升沿）再报
+                    ForkliftService.SetPendingRollback(forkliftCode, pending);
+                    SaveErrToText("外检回退",
+                        $"牙叉机{forkliftCode}托盘码{plcPalno}与待回退托盘{registeredPalno}不一致，暂不上报入库回退");
+                    continue;
+                }
+                if (string.IsNullOrEmpty(plcPalno))
+                {
+                    SaveLogText($"{_ConveInfo.PLCSymbol}:外检回退",
+                        $"牙叉机{forkliftCode}未读到托盘码，按登记托盘{registeredPalno}上报入库回退");
+                }
+
                 SaveLogText($"{_ConveInfo.PLCSymbol}:外检回退",
-                    $"牙叉机{forkliftCode}低位可取货，开始上报入库回退: palno={pending.Palno}, 接驳口={pending.OutPort}");
+                    $"牙叉机{forkliftCode}低位可取货且托盘码匹配，开始上报入库回退: palno={pending.Palno}, 接驳口={pending.OutPort}");
 
                 // 当前处于 PLC 采集锁内，回退上报放后台执行，避免阻塞 PLC 轮询
                 _ = Task.Run(async () =>

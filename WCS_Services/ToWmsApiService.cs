@@ -700,17 +700,16 @@ namespace WCS_Services
 
                 ForkliftService.SetStationPallet(stationKey, palno);
 
-                // nan_T 2026-12-13：AGV 卸货完成后给 PLC 下发 TO 指令，把托盘从牙叉机送入输送线。
+                // nan_T 2026-12-14：WMS 传的 StationCode 是 WMS 站点名（如 OUT01），
+                // 需要先经 stationstatus 映射为 TES/PLC 牙叉机编号（OUT01→6001、OUT02→6004），再下发 TO。
                 // 映射：6001 → 6002，6004 → 6005。
-                string toTarget = null;
-                if (stationCode == ForkliftService.Forklift6001)
+                string? forkliftCode = ForkliftService.GetForkliftByStation(stationCode);
+                string? toTarget = forkliftCode switch
                 {
-                    toTarget = "6002";
-                }
-                else if (stationCode == ForkliftService.Forklift6004)
-                {
-                    toTarget = "6005";
-                }
+                    ForkliftService.Forklift6001 => "6002",
+                    ForkliftService.Forklift6004 => "6005",
+                    _ => null
+                };
 
                 if (toTarget != null)
                 {
@@ -718,7 +717,8 @@ namespace WCS_Services
                     {
                         MessType = "TO",
                         PLCIP = PlcConfig.GetPlcIpAddress(),
-                        FromLocation = stationCode,
+                        // FromLocation 必须是 PLC 工位号（6001/6004），不能直接用 WMS 站点名 OUT01
+                        FromLocation = forkliftCode!,
                         ToLocation = toTarget,
                         StUintID = palno,
                         StUnitHeight = "",
@@ -728,7 +728,7 @@ namespace WCS_Services
                 }
                 else
                 {
-                    LogHelper.Api("agvUnload", $"接驳口{stationCode}不是牙叉机6001/6004，未生成TO指令", true);
+                    LogHelper.Api("agvUnload", $"接驳口{stationCode}未映射到牙叉机6001/6004，未生成TO指令", true);
                 }
 
                 LogsDbContext.Insert(new LogModel
@@ -739,7 +739,7 @@ namespace WCS_Services
                     Message = "AGV卸货完成上报",
                     Module = "ToWmsApiService",
                     Operation = "agvUnload",
-                    Details = $"WmsId: {model.WmsId}, WcsId: {model.WcsId}, 接驳口: {stationCode}, 托盘号: {palno}, TO指令: {(toTarget != null ? $"{stationCode}→{toTarget}" : "未生成")}",
+                    Details = $"WmsId: {model.WmsId}, WcsId: {model.WcsId}, 接驳口: {stationCode}, 托盘号: {palno}, TO指令: {(toTarget != null ? $"{forkliftCode}({stationCode})→{toTarget}" : "未生成")}",
                     UserId = "System",
                     IpAddress = "System",
                     CreateTime = DateTimeHelper.CnNow,

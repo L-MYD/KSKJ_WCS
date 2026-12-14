@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PS小车图标使用</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+            line-height: 1.6;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            margin: 20px 0;
+            color: #2c3e50;
+        }
+        
+        .instructions {
+            background: #e8f4fc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .demo-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 30px 0;
+        }
+        
+        .demo-box {
+            flex: 1;
+            min-width: 300px;
+            background: #ecf0f1;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+        
+        .demo-box h2 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #3498db;
+        }
+        
+        .ps-bg-icon {
+            width: 100%;
+            height: 200px;
+            background-color: #ecf0f1;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect x='15' y='40' width='70' height='30' rx='5' fill='%233498db'/%3E%3Crect x='20' y='20' width='60' height='25' rx='5' fill='%232c3e50'/%3E%3Crect x='25' y='25' width='50' height='15' fill='%237f8c8d'/%3E%3Ccircle cx='30' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='30' cy='65' r='5' fill='%23ecf0f1'/%3E%3Ccircle cx='70' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='70' cy='65' r='5' fill='%23ecf0f1'/%3E%3Crect x='50' y='30' width='10' height='10' rx='2' fill='%23e74c3c'/%3E%3Crect x='65' y='30' width='10' height='10' rx='2' fill='%232ecc71'/%3E%3Ctext x='50' y='55' font-family='monospace' font-size='6' fill='white' text-anchor='middle'%3EPS%3C/text%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            border: 2px dashed #3498db;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+        
+        .code-block {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            margin: 15px 0;
+        }
+        
+        .usage-examples {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+        
+        .example {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+        }
+        
+        .example h3 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+        
+        .example-icon {
+            height: 100px;
+            background-color: #ecf0f1;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect x='15' y='40' width='70' height='30' rx='5' fill='%233498db'/%3E%3Crect x='20' y='20' width='60' height='25' rx='5' fill='%232c3e50'/%3E%3Crect x='25' y='25' width='50' height='15' fill='%237f8c8d'/%3E%3Ccircle cx='30' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='30' cy='65' r='5' fill='%23ecf0f1'/%3E%3Ccircle cx='70' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='70' cy='65' r='5' fill='%23ecf0f1'/%3E%3Crect x='50' y='30' width='10' height='10' rx='2' fill='%23e74c3c'/%3E%3Crect x='65' y='30' width='10' height='10' rx='2' fill='%232ecc71'/%3E%3Ctext x='50' y='55' font-family='monospace' font-size='6' fill='white' text-anchor='middle'%3EPS%3C/text%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            margin: 15px 0;
+        }
+        
+        .small { height: 50px; }
+        .large { height: 150px; }
+        
+        .btn {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 10px 5px;
+            transition: background 0.3s;
+        }
+        
+        .btn:hover {
+            background: #2980b9;
+        }
+        
+        .icon-gallery {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+        }
+        
+        .icon-variant {
+            width: 100px;
+            height: 100px;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        
+        @media (max-width: 768px) {
+            .demo-area {
+                flex-direction: column;
+            }
+            
+            .usage-examples {
+                grid-template-columns: 1fr;
+            }
+            
+            .icon-gallery {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>PS小车图标使用</h1>
+        
+        <div class="instructions">
+            <p>这个PS小车图标设计为与AGV图标相同的使用方式 - 作为CSS背景图像使用。您可以通过CSS的background属性控制其大小、位置和重复方式。</p>
+        </div>
+        
+        <div class="demo-area">
+            <div class="demo-box">
+                <h2>使用方法</h2>
+                <p>在CSS中，为元素添加以下属性：</p>
+                <div class="code-block">.ps-bg-icon {
+    background-image: url("data:image/svg+xml,...");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}</div>
+                <p>或者使用简写方式：</p>
+                <div class="code-block">.ps-bg-icon {
+    background: url("data:image/svg+xml,...") no-repeat center / contain;
+}</div>
+            </div>
+            
+            <div class="demo-box">
+                <h2>效果预览</h2>
+                <p>下面的DIV使用了PS小车背景图标：</p>
+                <div class="ps-bg-icon"></div>
+                <p>调整容器大小会自动调整图标大小，保持比例。</p>
+            </div>
+        </div>
+        
+        <h2>图标变体</h2>
+        <div class="icon-gallery">
+            <div class="icon-variant" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'%233498db\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Crect x=\'25\' y=\'25\' width=\'50\' height=\'15\' fill=\'%237f8c8d\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'5\' fill=\'%23ecf0f1\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'5\' fill=\'%23ecf0f1\'/%3E%3Crect x=\'50\' y=\'30\' width=\'10\' height=\'10\' rx=\'2\' fill=\'%23e74c3c\'/%3E%3Crect x=\'65\' y=\'30\' width=\'10\' height=\'10\' rx=\'2\' fill=\'%232ecc71\'/%3E%3Ctext x=\'50\' y=\'55\' font-family=\'monospace\' font-size=\'6\' fill=\'white\' text-anchor=\'middle\'%3EPS%3C/text%3E%3C/svg%3E')"></div>
+            
+            <div class="icon-variant" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'%23e74c3c\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Crect x=\'25\' y=\'25\' width=\'50\' height=\'15\' fill=\'%237f8c8d\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'5\' fill=\'%23ecf0f1\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'5\' fill=\'%23ecf0f1\'/%3E%3Crect x=\'50\' y=\'30\' width=\'10\' height=\'10\' rx=\'2\' fill=\'%23f39c12\'/%3E%3Crect x=\'65\' y=\'30\' width=\'10\' height=\'10\' rx=\'2\' fill=\'%232ecc71\'/%3E%3Ctext x=\'50\' y=\'55\' font-family=\'monospace\' font-size=\'6\' fill=\'white\' text-anchor=\'middle\'%3EPS%3C/text%3E%3C/svg%3E')"></div>
+            
+            <div class="icon-variant" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'100\' height=\'100\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'%232ecc71\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Crect x=\'25\' y=\'25\' width=\'50\' height=\'15\' fill=\'%237f8c8d\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'5\' fill=\'%23ecf0f1\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'5\' fill=\'%23ecf0f1\'/%3E%3Crect x=\'50\' y=\'30\' width=\'10\' height=\'10\' rx=\'2\' fill=\'%23e74c3c\'/%3E%3Crect x=\'65\' y=\'30\' width=\'10\' height=\'10\' rx=\'2\' fill=\'%233498db\'/%3E%3Ctext x=\'50\' y=\'55\' font-family=\'monospace\' font-size=\'6\' fill=\'white\' text-anchor=\'middle\'%3EPS%3C/text%3E%3C/svg%3E')"></div>
+        </div>
+        
+        <h2>使用示例</h2>
+        <div class="usage-examples">
+            <div class="example">
+                <h3>按钮中的图标</h3>
+                <button class="btn" style="background-image: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'white\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ctext x=\'50\' y=\'55\' font-family=\'monospace\' font-size=\'6\' fill=\'%233498db\' text-anchor=\'middle\'%3EPS%3C/text%3E%3C/svg%3E'); background-repeat: no-repeat; background-position: 10px center; background-size: 16px; padding-left: 35px;">
+                    PS小车控制
+                </button>
+                <p>在按钮中使用小型PS小车图标。</p>
+            </div>
+            
+            <div class="example">
+                <h3>不同尺寸</h3>
+                <div class="example-icon small"></div>
+                <div class="example-icon"></div>
+                <div class="example-icon large"></div>
+                <p>通过调整容器尺寸控制图标大小。</p>
+            </div>
+            
+            <div class="example">
+                <h3>列表项图标</h3>
+                <ul style="list-style: none; padding: 0;">
+                    <li style="background: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'%233498db\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3C/svg%3E') no-repeat left center; padding-left: 20px; margin: 10px 0;">
+                        PS小车 1
+                    </li>
+                    <li style="background: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'%233498db\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3C/svg%3E') no-repeat left center; padding-left: 20px; margin: 10px 0;">
+                        PS小车 2
+                    </li>
+                    <li style="background: url('data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'12\' viewBox=\'0 0 100 100\'%3E%3Crect x=\'15\' y=\'40\' width=\'70\' height=\'30\' rx=\'5\' fill=\'%233498db\'/%3E%3Crect x=\'20\' y=\'20\' width=\'60\' height=\'25\' rx=\'5\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'30\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3Ccircle cx=\'70\' cy=\'65\' r=\'10\' fill=\'%232c3e50\'/%3E%3C/svg%3E') no-repeat left center; padding-left: 20px; margin: 10px 0;">
+                        PS小车 3
+                    </li>
+                </ul>
+                <p>作为列表项的前缀图标使用。</p>
+            </div>
+        </div>
+        
+        <h2>代码实现</h2>
+        <div class="code-block">&lt;!-- HTML --&gt;
+&lt;div class="ps-bg-icon"&gt;&lt;/div&gt;
+
+&lt;!-- CSS --&gt;
+&lt;style&gt;
+.ps-bg-icon {
+    width: 100%;
+    height: 200px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect x='15' y='40' width='70' height='30' rx='5' fill='%233498db'/%3E%3Crect x='20' y='20' width='60' height='25' rx='5' fill='%232c3e50'/%3E%3Crect x='25' y='25' width='50' height='15' fill='%237f8c8d'/%3E%3Ccircle cx='30' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='30' cy='65' r='5' fill='%23ecf0f1'/%3E%3Ccircle cx='70' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='70' cy='65' r='5' fill='%23ecf0f1'/%3E%3Crect x='50' y='30' width='10' height='10' rx='2' fill='%23e74c3c'/%3E%3Crect x='65' y='30' width='10' height='10' rx='2' fill='%232ecc71'/%3E%3Ctext x='50' y='55' font-family='monospace' font-size='6' fill='white' text-anchor='middle'%3EPS%3C/text%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}
+&lt;/style&gt;
+</div>
+        
+        <div style="text-align: center; margin: 30px 0;">
+            <button class="btn" onclick="copyCode()">复制SVG代码</button>
+            <button class="btn" onclick="copyCSSCode()">复制CSS代码</button>
+        </div>
+    </div>
+
+    <script>
+        function copyCode() {
+            const svgCode = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'>
+  <rect x='15' y='40' width='70' height='30' rx='5' fill='#3498db'/>
+  <rect x='20' y='20' width='60' height='25' rx='5' fill='#2c3e50'/>
+  <rect x='25' y='25' width='50' height='15' fill='#7f8c8d'/>
+  <circle cx='30' cy='65' r='10' fill='#2c3e50'/>
+  <circle cx='30' cy='65' r='5' fill='#ecf0f1'/>
+  <circle cx='70' cy='65' r='10' fill='#2c3e50'/>
+  <circle cx='70' cy='65' r='5' fill='#ecf0f1'/>
+  <rect x='50' y='30' width='10' height='10' rx='2' fill='#e74c3c'/>
+  <rect x='65' y='30' width='10' height='10' rx='2' fill='#2ecc71'/>
+  <text x='50' y='55' font-family='monospace' font-size='6' fill='white' text-anchor='middle'>PS</text>
+</svg>`;
+            
+            navigator.clipboard.writeText(svgCode)
+                .then(() => alert('SVG代码已复制到剪贴板！'))
+                .catch(err => console.error('无法复制文本: ', err));
+        }
+        
+        function copyCSSCode() {
+            const cssCode = `.ps-bg-icon {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Crect x='15' y='40' width='70' height='30' rx='5' fill='%233498db'/%3E%3Crect x='20' y='20' width='60' height='25' rx='5' fill='%232c3e50'/%3E%3Crect x='25' y='25' width='50' height='15' fill='%237f8c8d'/%3E%3Ccircle cx='30' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='30' cy='65' r='5' fill='%23ecf0f1'/%3E%3Ccircle cx='70' cy='65' r='10' fill='%232c3e50'/%3E%3Ccircle cx='70' cy='65' r='5' fill='%23ecf0f1'/%3E%3Crect x='50' y='30' width='10' height='10' rx='2' fill='%23e74c3c'/%3E%3Crect x='65' y='30' width='10' height='10' rx='2' fill='%232ecc71'/%3E%3Ctext x='50' y='55' font-family='monospace' font-size='6' fill='white' text-anchor='middle'%3EPS%3C/text%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+}`;
+            
+            navigator.clipboard.writeText(cssCode)
+                .then(() => alert('CSS代码已复制到剪贴板！'))
+                .catch(err => console.error('无法复制文本: ', err));
+        }
+    </script>
+</body>
+</html>

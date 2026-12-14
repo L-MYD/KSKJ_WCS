@@ -16,5 +16,13 @@ namespace WCS_IServices
         /// <param name="batchSize">单次最多处理条数（默认 20，避免一次占用过久）</param>
         /// <returns>本次实际处理的记录条数</returns>
         Task<int> ProcessPendingAsync(int batchSize = 20);
+
+        /// <summary>
+        /// nan_T 2026-12-14：立即重发指定 Id 的失败消息（人工在异常处理页面触发）。
+        /// 会重置重试次数与状态后立即执行一次重发，成功置为成功，失败按退避策略继续等待。
+        /// </summary>
+        /// <param name="id">retry_messages 主键</param>
+        /// <returns>本次重发是否成功</returns>
+        Task<bool> ProcessByIdAsync(int id);
     }
 }

@@ -1,0 +1,548 @@
+{
+  "timestamp": "2025-09-12T01:13:25.129Z",
+  "canvasWidth": 2000,
+  "canvasHeight": 2000,
+  "shelves": [
+    {
+      "id": "待灭菌区库位1",
+      "name": "待灭菌区库位1",
+      "status": "occupied",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位2",
+      "name": "待灭菌区库位2",
+      "status": "occupied",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位3",
+      "name": "待灭菌区库位3",
+      "status": "occupied",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位4",
+      "name": "待灭菌区库位4",
+      "status": "occupied",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位5",
+      "name": "待灭菌区库位5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位6",
+      "name": "待灭菌区库位6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位7",
+      "name": "待灭菌区库位7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位8",
+      "name": "待灭菌区库位8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位9",
+      "name": "待灭菌区库位9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 340,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位10",
+      "name": "待灭菌区库位10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位11",
+      "name": "待灭菌区库位11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位12",
+      "name": "待灭菌区库位12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位13",
+      "name": "待灭菌区库位13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位14",
+      "name": "待灭菌区库位14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位15",
+      "name": "待灭菌区库位15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 520,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位16",
+      "name": "待灭菌区库位16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位17",
+      "name": "待灭菌区库位17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位18",
+      "name": "待灭菌区库位18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位19",
+      "name": "待灭菌区库位19",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位20",
+      "name": "待灭菌区库位20",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位21",
+      "name": "待灭菌区库位21",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位22",
+      "name": "待灭菌区库位22",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位23",
+      "name": "待灭菌区库位23",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位24",
+      "name": "待灭菌区库位24",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位25",
+      "name": "待灭菌区库位25",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位26",
+      "name": "待灭菌区库位26",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位27",
+      "name": "待灭菌区库位27",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位28",
+      "name": "待灭菌区库位28",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位29",
+      "name": "待灭菌区库位29",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 340,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位30",
+      "name": "待灭菌区库位30",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位31",
+      "name": "待灭菌区库位31",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位32",
+      "name": "待灭菌区库位32",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位33",
+      "name": "待灭菌区库位33",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位34",
+      "name": "待灭菌区库位34",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位35",
+      "name": "待灭菌区库位35",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 520,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位36",
+      "name": "待灭菌区库位36",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位37",
+      "name": "待灭菌区库位37",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位38",
+      "name": "待灭菌区库位38",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位39",
+      "name": "待灭菌区库位39",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位40",
+      "name": "待灭菌区库位40",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位41",
+      "name": "待灭菌区库位41",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位42",
+      "name": "待灭菌区库位42",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位43",
+      "name": "待灭菌区库位43",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位44",
+      "name": "待灭菌区库位44",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位45",
+      "name": "待灭菌区库位45",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位46",
+      "name": "待灭菌区库位46",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位47",
+      "name": "待灭菌区库位47",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位48",
+      "name": "待灭菌区库位48",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位49",
+      "name": "待灭菌区库位49",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 340,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位50",
+      "name": "待灭菌区库位50",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位51",
+      "name": "待灭菌区库位51",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位52",
+      "name": "待灭菌区库位52",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位53",
+      "name": "待灭菌区库位53",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位54",
+      "name": "待灭菌区库位54",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位55",
+      "name": "待灭菌区库位55",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 520,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位56",
+      "name": "待灭菌区库位56",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位57",
+      "name": "待灭菌区库位57",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位58",
+      "name": "待灭菌区库位58",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位59",
+      "name": "待灭菌区库位59",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位60",
+      "name": "待灭菌区库位60",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 140
+    }
+  ],
+  "aisles": []
+}

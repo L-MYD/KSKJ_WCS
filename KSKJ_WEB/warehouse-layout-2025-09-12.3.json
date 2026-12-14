@@ -1,0 +1,1682 @@
+{
+  "timestamp": "2025-09-12T07:06:56.815Z",
+  "canvasWidth": 2000,
+  "canvasHeight": 2000,
+  "shelves": [
+    {
+      "id": "待灭菌区库位1",
+      "name": "待灭菌区库位1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位2",
+      "name": "待灭菌区库位2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位3",
+      "name": "待灭菌区库位3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位4",
+      "name": "待灭菌区库位4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位5",
+      "name": "待灭菌区库位5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位6",
+      "name": "待灭菌区库位6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位7",
+      "name": "待灭菌区库位7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位8",
+      "name": "待灭菌区库位8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位9",
+      "name": "待灭菌区库位9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 340,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位10",
+      "name": "待灭菌区库位10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位11",
+      "name": "待灭菌区库位11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位12",
+      "name": "待灭菌区库位12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位13",
+      "name": "待灭菌区库位13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位14",
+      "name": "待灭菌区库位14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位15",
+      "name": "待灭菌区库位15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 520,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位16",
+      "name": "待灭菌区库位16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位17",
+      "name": "待灭菌区库位17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位18",
+      "name": "待灭菌区库位18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位19",
+      "name": "待灭菌区库位19",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位20",
+      "name": "待灭菌区库位20",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 100
+    },
+    {
+      "id": "待灭菌区库位21",
+      "name": "待灭菌区库位21",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位22",
+      "name": "待灭菌区库位22",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位23",
+      "name": "待灭菌区库位23",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位24",
+      "name": "待灭菌区库位24",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位25",
+      "name": "待灭菌区库位25",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位26",
+      "name": "待灭菌区库位26",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位27",
+      "name": "待灭菌区库位27",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位28",
+      "name": "待灭菌区库位28",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位29",
+      "name": "待灭菌区库位29",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 340,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位30",
+      "name": "待灭菌区库位30",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位31",
+      "name": "待灭菌区库位31",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位32",
+      "name": "待灭菌区库位32",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位33",
+      "name": "待灭菌区库位33",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位34",
+      "name": "待灭菌区库位34",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位35",
+      "name": "待灭菌区库位35",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 520,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位36",
+      "name": "待灭菌区库位36",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位37",
+      "name": "待灭菌区库位37",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位38",
+      "name": "待灭菌区库位38",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位39",
+      "name": "待灭菌区库位39",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位40",
+      "name": "待灭菌区库位40",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 120
+    },
+    {
+      "id": "待灭菌区库位41",
+      "name": "待灭菌区库位41",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位42",
+      "name": "待灭菌区库位42",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位43",
+      "name": "待灭菌区库位43",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位44",
+      "name": "待灭菌区库位44",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位45",
+      "name": "待灭菌区库位45",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位46",
+      "name": "待灭菌区库位46",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位47",
+      "name": "待灭菌区库位47",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位48",
+      "name": "待灭菌区库位48",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位49",
+      "name": "待灭菌区库位49",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 340,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位50",
+      "name": "待灭菌区库位50",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位51",
+      "name": "待灭菌区库位51",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位52",
+      "name": "待灭菌区库位52",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位53",
+      "name": "待灭菌区库位53",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位54",
+      "name": "待灭菌区库位54",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位55",
+      "name": "待灭菌区库位55",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 520,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位56",
+      "name": "待灭菌区库位56",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位57",
+      "name": "待灭菌区库位57",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位58",
+      "name": "待灭菌区库位58",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位59",
+      "name": "待灭菌区库位59",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 140
+    },
+    {
+      "id": "待灭菌区库位60",
+      "name": "待灭菌区库位60",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 140
+    },
+    {
+      "id": "S1",
+      "name": "S1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 720,
+      "y": 100
+    },
+    {
+      "id": "S2",
+      "name": "S2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 750,
+      "y": 100
+    },
+    {
+      "id": "S3",
+      "name": "S3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 780,
+      "y": 100
+    },
+    {
+      "id": "S4",
+      "name": "S4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 810,
+      "y": 100
+    },
+    {
+      "id": "S5",
+      "name": "S5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 840,
+      "y": 100
+    },
+    {
+      "id": "S6",
+      "name": "S6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 870,
+      "y": 100
+    },
+    {
+      "id": "S7",
+      "name": "S7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 720,
+      "y": 120
+    },
+    {
+      "id": "S8",
+      "name": "S8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 750,
+      "y": 120
+    },
+    {
+      "id": "S9",
+      "name": "S9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 780,
+      "y": 120
+    },
+    {
+      "id": "S10",
+      "name": "S10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 810,
+      "y": 120
+    },
+    {
+      "id": "S11",
+      "name": "S11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 840,
+      "y": 120
+    },
+    {
+      "id": "S12",
+      "name": "S12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 870,
+      "y": 120
+    },
+    {
+      "id": "S13",
+      "name": "S13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 720,
+      "y": 140
+    },
+    {
+      "id": "S14",
+      "name": "S14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 750,
+      "y": 140
+    },
+    {
+      "id": "S15",
+      "name": "S15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 780,
+      "y": 140
+    },
+    {
+      "id": "S16",
+      "name": "S16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 810,
+      "y": 140
+    },
+    {
+      "id": "S17",
+      "name": "S17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 840,
+      "y": 140
+    },
+    {
+      "id": "S18",
+      "name": "S18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 870,
+      "y": 140
+    },
+    {
+      "id": "A1",
+      "name": "A1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 920,
+      "y": 100
+    },
+    {
+      "id": "A2",
+      "name": "A2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 950,
+      "y": 100
+    },
+    {
+      "id": "A3",
+      "name": "A3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 980,
+      "y": 100
+    },
+    {
+      "id": "A4",
+      "name": "A4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1010,
+      "y": 100
+    },
+    {
+      "id": "A5",
+      "name": "A5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1040,
+      "y": 100
+    },
+    {
+      "id": "A6",
+      "name": "A6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1070,
+      "y": 100
+    },
+    {
+      "id": "A7",
+      "name": "A7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 920,
+      "y": 120
+    },
+    {
+      "id": "A8",
+      "name": "A8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 950,
+      "y": 120
+    },
+    {
+      "id": "A9",
+      "name": "A9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 980,
+      "y": 120
+    },
+    {
+      "id": "A10",
+      "name": "A10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1010,
+      "y": 120
+    },
+    {
+      "id": "A11",
+      "name": "A11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1040,
+      "y": 120
+    },
+    {
+      "id": "A12",
+      "name": "A12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1070,
+      "y": 120
+    },
+    {
+      "id": "A13",
+      "name": "A13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 920,
+      "y": 140
+    },
+    {
+      "id": "A14",
+      "name": "A14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 950,
+      "y": 140
+    },
+    {
+      "id": "A15",
+      "name": "A15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 980,
+      "y": 140
+    },
+    {
+      "id": "A16",
+      "name": "A16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1010,
+      "y": 140
+    },
+    {
+      "id": "A17",
+      "name": "A17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1040,
+      "y": 140
+    },
+    {
+      "id": "A18",
+      "name": "A18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1070,
+      "y": 140
+    },
+    {
+      "id": "B1",
+      "name": "B1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 190
+    },
+    {
+      "id": "B2",
+      "name": "B2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 190
+    },
+    {
+      "id": "B3",
+      "name": "B3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 190
+    },
+    {
+      "id": "B4",
+      "name": "B4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 190
+    },
+    {
+      "id": "B5",
+      "name": "B5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 190
+    },
+    {
+      "id": "B6",
+      "name": "B6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 190
+    },
+    {
+      "id": "B7",
+      "name": "B7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 190
+    },
+    {
+      "id": "B8",
+      "name": "B8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 190
+    },
+    {
+      "id": "B9",
+      "name": "B9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 210
+    },
+    {
+      "id": "B10",
+      "name": "B10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 210
+    },
+    {
+      "id": "B11",
+      "name": "B11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 210
+    },
+    {
+      "id": "B12",
+      "name": "B12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 210
+    },
+    {
+      "id": "B13",
+      "name": "B13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 210
+    },
+    {
+      "id": "B14",
+      "name": "B14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 210
+    },
+    {
+      "id": "B15",
+      "name": "B15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 210
+    },
+    {
+      "id": "B16",
+      "name": "B16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 210
+    },
+    {
+      "id": "B17",
+      "name": "B17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 100,
+      "y": 230
+    },
+    {
+      "id": "B18",
+      "name": "B18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 130,
+      "y": 230
+    },
+    {
+      "id": "B19",
+      "name": "B19",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 160,
+      "y": 230
+    },
+    {
+      "id": "B20",
+      "name": "B20",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 190,
+      "y": 230
+    },
+    {
+      "id": "B21",
+      "name": "B21",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 220,
+      "y": 230
+    },
+    {
+      "id": "B22",
+      "name": "B22",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 250,
+      "y": 230
+    },
+    {
+      "id": "B23",
+      "name": "B23",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 280,
+      "y": 230
+    },
+    {
+      "id": "B24",
+      "name": "B24",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 310,
+      "y": 230
+    },
+    {
+      "id": "C1",
+      "name": "C1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 190
+    },
+    {
+      "id": "C2",
+      "name": "C2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 190
+    },
+    {
+      "id": "C3",
+      "name": "C3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 190
+    },
+    {
+      "id": "C4",
+      "name": "C4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 190
+    },
+    {
+      "id": "C5",
+      "name": "C5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 190
+    },
+    {
+      "id": "C6",
+      "name": "C6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 210
+    },
+    {
+      "id": "C7",
+      "name": "C7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 210
+    },
+    {
+      "id": "C8",
+      "name": "C8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 210
+    },
+    {
+      "id": "C9",
+      "name": "C9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 210
+    },
+    {
+      "id": "C10",
+      "name": "C10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 210
+    },
+    {
+      "id": "C11",
+      "name": "C11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 370,
+      "y": 230
+    },
+    {
+      "id": "C12",
+      "name": "C12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 400,
+      "y": 230
+    },
+    {
+      "id": "C13",
+      "name": "C13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 430,
+      "y": 230
+    },
+    {
+      "id": "C14",
+      "name": "C14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 460,
+      "y": 230
+    },
+    {
+      "id": "C15",
+      "name": "C15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 490,
+      "y": 230
+    },
+    {
+      "id": "D1",
+      "name": "D1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 190
+    },
+    {
+      "id": "D2",
+      "name": "D2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 190
+    },
+    {
+      "id": "D3",
+      "name": "D3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 190
+    },
+    {
+      "id": "D4",
+      "name": "D4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 190
+    },
+    {
+      "id": "D5",
+      "name": "D5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 190
+    },
+    {
+      "id": "D6",
+      "name": "D6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 210
+    },
+    {
+      "id": "D7",
+      "name": "D7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 210
+    },
+    {
+      "id": "D8",
+      "name": "D8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 210
+    },
+    {
+      "id": "D9",
+      "name": "D9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 210
+    },
+    {
+      "id": "D10",
+      "name": "D10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 210
+    },
+    {
+      "id": "D11",
+      "name": "D11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 550,
+      "y": 230
+    },
+    {
+      "id": "D12",
+      "name": "D12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 580,
+      "y": 230
+    },
+    {
+      "id": "D13",
+      "name": "D13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 610,
+      "y": 230
+    },
+    {
+      "id": "D14",
+      "name": "D14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 640,
+      "y": 230
+    },
+    {
+      "id": "D15",
+      "name": "D15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 670,
+      "y": 230
+    },
+    {
+      "id": "E1",
+      "name": "E1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 720,
+      "y": 190
+    },
+    {
+      "id": "E2",
+      "name": "E2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 750,
+      "y": 190
+    },
+    {
+      "id": "E3",
+      "name": "E3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 780,
+      "y": 190
+    },
+    {
+      "id": "E4",
+      "name": "E4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 810,
+      "y": 190
+    },
+    {
+      "id": "E5",
+      "name": "E5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 840,
+      "y": 190
+    },
+    {
+      "id": "E6",
+      "name": "E6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 870,
+      "y": 190
+    },
+    {
+      "id": "E7",
+      "name": "E7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 720,
+      "y": 210
+    },
+    {
+      "id": "E8",
+      "name": "E8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 750,
+      "y": 210
+    },
+    {
+      "id": "E9",
+      "name": "E9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 780,
+      "y": 210
+    },
+    {
+      "id": "E10",
+      "name": "E10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 810,
+      "y": 210
+    },
+    {
+      "id": "E11",
+      "name": "E11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 840,
+      "y": 210
+    },
+    {
+      "id": "E12",
+      "name": "E12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 870,
+      "y": 210
+    },
+    {
+      "id": "E13",
+      "name": "E13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 720,
+      "y": 230
+    },
+    {
+      "id": "E14",
+      "name": "E14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 750,
+      "y": 230
+    },
+    {
+      "id": "E15",
+      "name": "E15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 780,
+      "y": 230
+    },
+    {
+      "id": "E16",
+      "name": "E16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 810,
+      "y": 230
+    },
+    {
+      "id": "E17",
+      "name": "E17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 840,
+      "y": 230
+    },
+    {
+      "id": "E18",
+      "name": "E18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 870,
+      "y": 230
+    },
+    {
+      "id": "F1",
+      "name": "F1",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 920,
+      "y": 190
+    },
+    {
+      "id": "F2",
+      "name": "F2",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 950,
+      "y": 190
+    },
+    {
+      "id": "F3",
+      "name": "F3",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 980,
+      "y": 190
+    },
+    {
+      "id": "F4",
+      "name": "F4",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1010,
+      "y": 190
+    },
+    {
+      "id": "F5",
+      "name": "F5",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1040,
+      "y": 190
+    },
+    {
+      "id": "F6",
+      "name": "F6",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1070,
+      "y": 190
+    },
+    {
+      "id": "F7",
+      "name": "F7",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 920,
+      "y": 210
+    },
+    {
+      "id": "F8",
+      "name": "F8",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 950,
+      "y": 210
+    },
+    {
+      "id": "F9",
+      "name": "F9",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 980,
+      "y": 210
+    },
+    {
+      "id": "F10",
+      "name": "F10",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1010,
+      "y": 210
+    },
+    {
+      "id": "F11",
+      "name": "F11",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1040,
+      "y": 210
+    },
+    {
+      "id": "F12",
+      "name": "F12",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1070,
+      "y": 210
+    },
+    {
+      "id": "F13",
+      "name": "F13",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 920,
+      "y": 230
+    },
+    {
+      "id": "F14",
+      "name": "F14",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 950,
+      "y": 230
+    },
+    {
+      "id": "F15",
+      "name": "F15",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 980,
+      "y": 230
+    },
+    {
+      "id": "F16",
+      "name": "F16",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1010,
+      "y": 230
+    },
+    {
+      "id": "F17",
+      "name": "F17",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1040,
+      "y": 230
+    },
+    {
+      "id": "F18",
+      "name": "F18",
+      "status": "available",
+      "capacity": 100,
+      "currentLoad": 0,
+      "x": 1070,
+      "y": 230
+    }
+  ],
+  "aisles": []
+}

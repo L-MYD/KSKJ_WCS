@@ -126,6 +126,60 @@ namespace WCS_Services
         }
 
         /// <summary>
+        /// nan_T 2026-12-14：立即重发指定 Id 的失败消息（人工触发）。
+        /// 重置重试次数与状态后立即执行一次；成功置为成功，失败按 30 秒退避等待下次自动重发。
+        /// </summary>
+        public async Task<bool> ProcessByIdAsync(int id)
+        {
+            using var context = _contextFactory.CreateContext(WriteRoRead.Write);
+            var message = await context.RetryMessages.FirstOrDefaultAsync(m => m.Id == id);
+            if (message == null)
+            {
+                return false;
+            }
+
+            // 人工重发：重置计数与状态，给这条消息一次立即重试的机会
+            message.Status = 0;
+            message.RetryCount = 0;
+            message.LastError = null;
+            message.NextRetryTime = DateTimeHelper.CnNow;
+
+            bool success;
+            string? error;
+            try
+            {
+                (success, error) = message.Source == "PLC"
+                    ? await ResendPlcAsync(message)
+                    : await ResendApiAsync(message);
+            }
+            catch (Exception ex)
+            {
+                success = false;
+                error = ex.Message;
+            }
+
+            message.RetryCount = 1;
+            message.UpdateTime = DateTimeHelper.CnNow;
+
+            if (success)
+            {
+                message.Status = 1;
+                message.LastError = null;
+                LogResendSuccess(message);
+            }
+            else
+            {
+                message.LastError = error;
+                message.Status = message.MaxRetry <= 1 ? 2 : 0;
+                message.NextRetryTime = DateTimeHelper.CnNow.AddSeconds(30);
+                LogResendFail(message, error ?? "未知错误", 30);
+            }
+
+            await context.SaveChangesAsync();
+            return success;
+        }
+
+        /// <summary>
         /// nan_T 2026-09-09：重发 API 请求——向 TargetUrl 重新 POST Payload(JSON)，HTTP 2xx 视为成功。
         /// </summary>
         private static async Task<(bool success, string error)> ResendApiAsync(RetryMessage message)

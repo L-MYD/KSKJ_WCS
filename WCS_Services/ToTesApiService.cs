@@ -573,67 +573,8 @@ namespace WCS_Services
                         ? TaskDbContext.UpdateSortingTaskState(tcm) : TaskDbContext.UpdateStatusAsync(tcm);
                     WriteLog($"数据库更新结果: {reupdate} 条记录受影响");
 
-                    Stationstatus stationstatus = StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == tcm.TargetLocation);
-                    // 拣选口由任务完成回调维护，旧的 PLC 清位流程继续处理其他站点。
-                    if (!managedSortingTask && (taskmodel.Statu == "PF" || taskmodel.Statu == "FO"))
-                    {
-                        if (stationstatus != null)
-                        {
-                            string tolocation = "";
-                            if (trw.WmsTaskType == "FOLD")
-                            {
-                                if (stationstatus.TesCheckName == "6003")
-                                    tolocation = "6010";
-                                else if (stationstatus.TesCheckName == "6006")
-                                    tolocation = "6011";
-                                else if (stationstatus.TesCheckName == "6009")
-                                    tolocation = "6012";
-
-                                ConveSendMessCollection.Add(new ConveSendMess
-                                {
-                                    MessType = "TT",
-                                    PLCIP = PlcConfig.GetPlcIpAddress(),
-                                    FromLocation = stationstatus.TesCheckName,
-                                    ToLocation = tolocation,
-                                    StUintID = "EMPTY" + trw.Podid,
-                                    StUnitHeight = "",
-                                    StUnitWeight = "",
-                                    CanWrite = "01",
-                                });
-                            }
-                            /* nan_T 2026-12-13：TO 指令暂停下发。
-                               现场 PLC 地址与 DB 块号统一从数据库 ConveInfo 表读取（PlcConfig）；
-                               且目标站点只覆盖 6003/6006/6009。确认目标映射后再解开本段。
-                            else
-                            {
-                                if (stationstatus.TesCheckName == "6006")
-                                    tolocation = "6004";
-                                else if (stationstatus.TesCheckName == "6003")
-                                    tolocation = "6002";
-                                else if (stationstatus.TesCheckName == "6009")
-                                    tolocation = "6007";
-
-                                ConveSendMessCollection.Add(new ConveSendMess
-                                {
-                                    MessType = "TO",
-                                    PLCIP = PlcConfig.GetPlcIpAddress(),
-                                    FromLocation = stationstatus.TesCheckName,
-                                    ToLocation = tolocation,
-                                    StUintID = trw.Podid,
-                                    StUnitHeight = "",
-                                    StUnitWeight = "",
-                                    CanWrite = "01",
-                                });
-                            }
-                            */
-                            ConveSendMessCollection.Add(new ConveSendMess
-                            {
-                                MessType = "OM",
-                                FromLocation = stationstatus.TesCheckName,
-                                ToLocation = stationstatus.TesCheckName,
-                            });
-                        }
-                    }
+                    // nan_T 2026-12-14：按现场要求，给 PLC 的指令只保留 AgvUnload 下发的 TO；
+                    // 任务完成后原有的 TT（空托盘回垛）、OM（清位）指令不再生成，原有逻辑整体停用。
                     WriteLog("=== 处理成功完成 ===");
                 }
 
@@ -3183,22 +3124,8 @@ namespace WCS_Services
                 SortingStationService.DispatchPendingTasks($"messageType60-occupyStatus{model.occupyStatus}");
                 return;
             }
-            if (model.occupyStatus == 3)
-            {
-                Stationstatus stationstatus = StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == model.stationCode);
-                if (stationstatus == null) return;
-                ConveSendMessCollection.Add(new ConveSendMess
-                {
-                    MessType = "CL",
-                    PLCIP = PlcConfig.GetPlcIpAddress(),
-                    FromLocation = stationstatus.TesCheckName,
-                    ToLocation = stationstatus.TesCheckName,
-                    StUintID = model.podID,
-                    StUnitHeight = "",
-                    StUnitWeight = "",
-                    CanWrite = "01",
-                });
-            }
+            // nan_T 2026-12-14：按现场要求，给 PLC 的指令只保留 AgvUnload 下发的 TO；
+            // 站点释放（occupyStatus=3）原有的 CL 指令不再生成，原逻辑整体停用。
             //else if (model.occupyStatus == 2)
             //{
             //    Stationstatus stationstatus = StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == model.stationCode);

@@ -51,6 +51,10 @@ namespace WCS_Services
         // nan_T 2026-09-09：PLCDB5Dic 会被 Recv/Send 等多个线程并发读写，
         // 原普通 Dictionary 非线程安全，并发写入可能导致死循环/数据丢失，改为 ConcurrentDictionary。
         public static ConcurrentDictionary<string, string> PLCDB5Dic = new ConcurrentDictionary<string, string>();
+
+        // nan_T 2026-12-14：牙叉机 6001/6004 最近一次采集状态快照，供前端实时监控页面读取（避免每次请求重复连 PLC）
+        public static ConcurrentDictionary<string, ForkliftStateModel> ForkliftSnapshots =
+            new ConcurrentDictionary<string, ForkliftStateModel>(StringComparer.OrdinalIgnoreCase);
         // nan_T 2026-09-23：移除未使用的静态预留字段 plcstationcode/plcstationOutCode/tesstationcodeIn/tesstationcodeOut/wmsapiip
         // （原字段已被赋值但无任何读取点，编译器警告 CS0414；如后续业务需要，再从配置或常量补充）。
 
@@ -420,7 +424,8 @@ namespace WCS_Services
                         if (_DB06Num > 0 && _DB06Len > 0)
                         {
                             var DB06 = new byte[_DB06Len];
-                            var DB06ReadResult = _s7Client.DBRead(_DB06Num, 2, _DB06Len, DB06);
+                            // nan_T 2026-12-14：现场确认 DB6 与 DB4/DB5 一致，从块内偏移 0 开始读取，不再跳过前 2 字节
+                            var DB06ReadResult = _s7Client.DBRead(_DB06Num, 0, _DB06Len, DB06);
 
                             if (DB06ReadResult != 0)
                             {
@@ -432,46 +437,9 @@ namespace WCS_Services
 
                             string DB6Name = $"{_ConveIP}:DB6";
                             PLCDB5Dic[DB6Name] = ByteToString(DB06);
-                            List<DPJConveVisu> dPJConveVisus = ParseStationData(DB06);
 
-                            for (int i = 0; i < dPJConveVisus.Count; i++)
-                            {
-                                EmptyPodIDApply temp = TaskDbContext.GetEmptyPodIDApplyByPodID(dPJConveVisus[i].Podid);
-                                if (!dPJConveVisus[i].Podid.Contains("EMPTY"))
-                                {
-                                    if (temp == null)
-                                    {
-                                        if (dPJConveVisus[i].FoldNum == "10" && dPJConveVisus[i].Podid.Contains("XTEK"))
-                                        {
-                                            string dpjname = "";
-                                            switch (dPJConveVisus[i].DeviceID)
-                                            {
-                                                case "6010": dpjname = "6003"; break;
-                                                case "6011": dpjname = "6006"; break;
-                                                case "6012": dpjname = "6009"; break;
-                                            }
-                                            ConveSendMessCollection.Add(new ConveSendMess
-                                            {
-                                                MessType = "TT",
-                                                PLCIP = PlcConfig.GetPlcIpAddress(),
-                                                FromLocation = dPJConveVisus[i].DeviceID,
-                                                ToLocation = dpjname,
-                                                StUintID = dPJConveVisus[i].Podid,
-                                                StUnitHeight = "",
-                                                StUnitWeight = "",
-                                                CanWrite = "01",
-                                            });
-                                            EmptyPodIDApply emptyPodIDApply = new EmptyPodIDApply
-                                            {
-                                                PodID = dPJConveVisus[i].Podid,
-                                                PodNum = Convert.ToInt32(dPJConveVisus[i].FoldNum)
-                                            };
-                                            TaskDbContext.InsertAddEmptyPodIDApply(emptyPodIDApply);
-                                            SaveLogText($"{_ConveInfo.PLCSymbol}:Recv—DB6", $"{dPJConveVisus[i].Podid}/{dPJConveVisus[i].DeviceID},叠满开始入库");
-                                        }
-                                    }
-                                }
-                            }
+                            // nan_T 2026-12-14：按现场要求，给 PLC 的指令只保留 AgvUnload 下发的 TO；
+                            // 空托盘垛叠满后的 TT 指令及 EmptyPodIDApply 登记逻辑整体停用，待确认工艺后再恢复。
 
                             // nan_T 2026-12-13：牙叉机数据块从块内偏移 0 开始再读一次（上面的读取从偏移 2 开始，
                             // 取不到 6001 的 0.0~0.3 状态位），用于外检失败托盘退回牙叉机后的入库回退上报。
@@ -526,6 +494,9 @@ namespace WCS_Services
 
             foreach (ForkliftStateModel state in states)
             {
+                // nan_T 2026-12-14：刷新牙叉机状态快照，供前端实时监控页面读取
+                ForkliftSnapshots[state.ForkliftCode] = state;
+
                 bool ready = state.IsLow && state.CanPickup;
                 bool lastReady = state.ForkliftCode == ForkliftService.Forklift6001 ? _forklift6001Ready : _forklift6004Ready;
 

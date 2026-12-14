@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGV小车图标库</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #2c3e50 0%, #1a2530 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+            color: #ecf0f1;
+        }
+        
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            border: 1px solid #34495e;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #3498db;
+            font-weight: 600;
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            color: #bdc3c7;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        /* 图标使用示例区域 */
+        .usage-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+            margin-bottom: 40px;
+        }
+        
+        .usage-card {
+            background: rgba(30, 40, 50, 0.8);
+            border-radius: 10px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+            border: 1px solid #34495e;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .card-title {
+            font-size: 1.4rem;
+            margin-bottom: 20px;
+            color: #3498db;
+            text-align: center;
+            font-weight: 500;
+        }
+        
+        /* AGV图标样式 */
+        .agv-icon {
+            display: inline-block;
+            line-height: 1;
+        }
+        
+        /* 不同尺寸 */
+        .agv-icon-xs {
+            width: 16px;
+            height: 16px;
+        }
+        
+        .agv-icon-sm {
+            width: 24px;
+            height: 24px;
+        }
+        
+        .agv-icon-md {
+            width: 32px;
+            height: 32px;
+        }
+        
+        .agv-icon-lg {
+            width: 48px;
+            height: 48px;
+        }
+        
+        .agv-icon-xl {
+            width: 64px;
+            height: 64px;
+        }
+        
+        /* 不同颜色 */
+        .agv-icon-primary {
+            color: #3498db;
+            fill: currentColor;
+        }
+        
+        .agv-icon-success {
+            color: #2ecc71;
+            fill: currentColor;
+        }
+        
+        .agv-icon-warning {
+            color: #f39c12;
+            fill: currentColor;
+        }
+        
+        .agv-icon-danger {
+            color: #e74c3c;
+            fill: currentColor;
+        }
+        
+        /* 图标作为背景 */
+        .agv-bg-icon {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect fill='%233d4a5d' stroke='%232c3e50' stroke-width='2' x='40' y='110' width='120' height='40' rx='3' /%3E%3Crect fill='%234a5c72' stroke='%2334495e' stroke-width='1.5' x='45' y='90' width='110' height='25' rx='2' /%3E%3Ccircle fill='%23222f3d' stroke='%2317202a' stroke-width='1' cx='70' cy='155' r='10' /%3E%3Ccircle fill='%23222f3d' stroke='%2317202a' stroke-width='1' cx='130' cy='155' r='10' /%3E%3Ccircle fill='%237f8c8d' stroke='%23636e72' stroke-width='0.5' cx='70' cy='155' r='4' /%3E%3Ccircle fill='%237f8c8d' stroke='%23636e72' stroke-width='0.5' cx='130' cy='155' r='4' /%3E%3Crect fill='%235d6d7e' stroke='%234a5c72' stroke-width='1' x='50' y='70' width='100' height='15' rx='2' /%3E%3Crect fill='%232ecc71' stroke='%2327ae60' stroke-width='0.8' x='165' y='115' width='5' height='15' rx='2' /%3E%3Crect fill='%232ecc71' stroke='%2327ae60' stroke-width='0.8' x='165' y='130' width='5' height='15' rx='2' /%3E%3Crect fill='%232ecc71' stroke='%2327ae60' stroke-width='0.8' x='30' y='115' width='5' height='15' rx='2' /%3E%3Crect fill='%232ecc71' stroke='%2327ae60' stroke-width='0.8' x='30' y='130' width='5' height='15' rx='2' /%3E%3Ccircle fill='%23f39c12' stroke='%23e67e22' stroke-width='0.8' cx='50' cy='100' r='3' /%3E%3Ccircle fill='%23f39c12' stroke='%23e67e22' stroke-width='0.8' cx='150' cy='100' r='3' /%3E%3Crect fill='%237f8c8d' stroke='%23636e72' stroke-width='0.5' x='80' y='95' width='40' height='5' rx='1' /%3E%3Crect fill='%237f8c8d' stroke='%23636e72' stroke-width='0.5' x='85' y='120' width='30' height='10' rx='1' /%3E%3Ctext fill='%233498db' font-family='Arial' font-size='8' font-weight='bold' text-anchor='middle' x='100' y='85'%3EAUTOGUIDE VEHICLE%3C/text%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: contain;
+            width: 100%;
+            height: 100px;
+        }
+        
+        /* 演示区域样式 */
+        .demo-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            margin: 20px 0;
+            padding: 20px;
+            background: rgba(25, 35, 45, 0.5);
+            border-radius: 8px;
+            width: 100%;
+        }
+        
+        .code-block {
+            background: #1a2432;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            width: 100%;
+            overflow-x: auto;
+            font-family: monospace;
+            font-size: 0.9rem;
+            color: #bdc3c7;
+            border: 1px solid #3a506b;
+        }
+        
+        .instruction {
+            margin-top: 15px;
+            font-size: 0.95rem;
+            color: #bdc3c7;
+            text-align: center;
+        }
+        
+        footer {
+            margin-top: 40px;
+            text-align: center;
+            color: #7f8c8d;
+            font-size: 0.9rem;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            width: 100%;
+            border: 1px solid #34495e;
+        }
+        
+        @media (max-width: 768px) {
+            .usage-section {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AGV小车图标库</h1>
+            <p class="subtitle">将AGV小车设计转换为可重用的图标组件，适用于各种Web应用场景</p>
+        </header>
+        
+        <div class="usage-section">
+            <!-- 内联SVG使用 -->
+            <div class="usage-card">
+                <h2 class="card-title">内联SVG使用</h2>
+                <div class="demo-area">
+                    <svg class="agv-icon agv-icon-md agv-icon-primary" viewBox="0 0 200 200">
+                        <rect class="agv-chassis" x="40" y="110" width="120" height="40" rx="3" />
+                        <rect class="agv-platform" x="45" y="90" width="110" height="25" rx="2" />
+                        <circle class="agv-wheels" cx="70" cy="155" r="10" />
+                        <circle class="agv-wheels" cx="130" cy="155" r="10" />
+                        <circle class="agv-wheel-hub" cx="70" cy="155" r="4" />
+                        <circle class="agv-wheel-hub" cx="130" cy="155" r="4" />
+                        <rect class="agv-conveyor" x="50" y="70" width="100" height="15" rx="2" />
+                        <rect class="agv-sensors" x="165" y="115" width="5" height="15" rx="2" />
+                        <rect class="agv-sensors" x="165" y="130" width="5" height="15" rx="2" />
+                        <rect class="agv-sensors" x="30" y="115" width="5" height="15" rx="2" />
+                        <rect class="agv-sensors" x="30" y="130" width="5" height="15" rx="2" />
+                        <circle class="agv-lights" cx="50" cy="100" r="3" />
+                        <circle class="agv-lights" cx="150" cy="100" r="3" />
+                        <rect class="agv-details" x="80" y="95" width="40" height="5" rx="1" />
+                        <rect class="agv-details" x="85" y="120" width="30" height="10" rx="1" />
+                        <text class="agv-logo" x="100" y="85">AGV</text>
+                    </svg>
+                    
+                    <svg class="agv-icon agv-icon-lg agv-icon-success" viewBox="0 0 200 200">
+                        <!-- 简化版AGV图标 -->
+                        <rect fill="currentColor" x="40" y="110" width="120" height="40" rx="3" />
+                        <rect fill="currentColor" x="45" y="90" width="110" height="25" rx="2" opacity="0.8" />
+                        <circle fill="currentColor" cx="70" cy="155" r="10" />
+                        <circle fill="currentColor" cx="130" cy="155" r="10" />
+                        <circle fill="#1a2530" cx="70" cy="155" r="4" />
+                        <circle fill="#1a2530" cx="130" cy="155" r="4" />
+                    </svg>
+                    
+                    <svg class="agv-icon agv-icon-xl agv-icon-warning" viewBox="0 0 200 200">
+                        <!-- 简化版AGV图标 -->
+                        <rect fill="currentColor" x="40" y="110" width="120" height="40" rx="3" />
+                        <rect fill="currentColor" x="45" y="90" width="110" height="25" rx="2" opacity="0.8" />
+                        <circle fill="currentColor" cx="70" cy="155" r="10" />
+                        <circle fill="currentColor" cx="130" cy="155" r="10" />
+                        <circle fill="#1a2530" cx="70" cy="155" r="4" />
+                        <circle fill="#1a2530" cx="130" cy="155" r="4" />
+                    </svg>
+                </div>
+                <div class="code-block">
+                    &lt;svg class="agv-icon agv-icon-md agv-icon-primary" viewBox="0 0 200 200"&gt;<br>
+                    &nbsp;&nbsp;&lt;!-- SVG内容 --&gt;<br>
+                    &lt;/svg&gt;
+                </div>
+                <p class="instruction">直接内联SVG代码，使用CSS类控制大小和颜色</p>
+            </div>
+            
+            <!-- 作为背景图片使用 -->
+            <div class="usage-card">
+                <h2 class="card-title">作为背景图片使用</h2>
+                <div class="demo-area">
+                    <div class="agv-bg-icon"></div>
+                </div>
+                <div class="code-block">
+                    .agv-bg-icon {<br>
+                    &nbsp;&nbsp;background-image: url("data:image/svg+xml,...");<br>
+                    &nbsp;&nbsp;background-repeat: no-repeat;<br>
+                    &nbsp;&nbsp;background-position: center;<br>
+                    &nbsp;&nbsp;background-size: contain;<br>
+                    &nbsp;&nbsp;width: 100%;<br>
+                    &nbsp;&nbsp;height: 100px;<br>
+                    }
+                </div>
+                <p class="instruction">将SVG转换为Data URI，作为CSS背景使用</p>
+            </div>
+            
+            <!-- 图标按钮 -->
+            <div class="usage-card">
+                <h2 class="card-title">图标按钮使用</h2>
+                <div class="demo-area">
+                    <button style="background: #3498db; border: none; padding: 10px 15px; border-radius: 5px; color: white; display: flex; align-items: center; gap: 8px;">
+                        <svg width="20" height="20" viewBox="0 0 200 200">
+                            <rect fill="white" x="40" y="110" width="120" height="40" rx="3" />
+                            <rect fill="white" x="45" y="90" width="110" height="25" rx="2" opacity="0.8" />
+                            <circle fill="white" cx="70" cy="155" r="10" />
+                            <circle fill="white" cx="130" cy="155" r="10" />
+                        </svg>
+                        启动AGV
+                    </button>
+                    
+                    <button style="background: transparent; border: 1px solid #34495e; padding: 8px; border-radius: 50%; color: white; display: flex; align-items: center; justify-content: center;">
+                        <svg width="24" height="24" viewBox="0 0 200 200">
+                            <rect fill="currentColor" x="40" y="110" width="120" height="40" rx="3" />
+                            <rect fill="currentColor" x="45" y="90" width="110" height="25" rx="2" opacity="0.8" />
+                            <circle fill="currentColor" cx="70" cy="155" r="10" />
+                            <circle fill="currentColor" cx="130" cy="155" r="10" />
+                        </svg>
+                    </button>
+                    
+                    <button style="background: #2c3e50; border: none; padding: 12px; border-radius: 5px; color: white; display: flex; align-items: center; gap: 8px;">
+                        <svg width="16" height="16" viewBox="0 0 200 200">
+                            <rect fill="currentColor" x="40" y="110" width="120" height="40" rx="3" />
+                            <rect fill="currentColor" x="45" y="90" width="110" height="25" rx="2" opacity="0.8" />
+                            <circle fill="currentColor" cx="70" cy="155" r="10" />
+                            <circle fill="currentColor" cx="130" cy="155" r="10" />
+                        </svg>
+                        <span>停止AGV</span>
+                    </button>
+                </div>
+                <p class="instruction">将AGV图标集成到按钮中，增强用户界面</p>
+            </div>
+        </div>
+        
+        <footer>
+            <p>AGV图标库 | 多种使用方式 | © 2023 智能物流解决方案</p>
+        </footer>
+    </div>
+</body>
+</html>

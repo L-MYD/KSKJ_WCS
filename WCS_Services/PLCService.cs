@@ -88,7 +88,8 @@ namespace WCS_Services
                 return;
             }
 
-            _ConveIP = _ConveInfo.PLCIP;
+            // nan_T 2026-12-14：统一去掉库里的空格，避免 _ConveIP 与指令 PLCIP 因空格/大小写不一致而永远匹配不上
+            _ConveIP = (_ConveInfo.PLCIP ?? "").Trim();
             _Rack = _ConveInfo.Rack;
             _Slot = _ConveInfo.Slot;
 
@@ -325,7 +326,7 @@ namespace WCS_Services
                             {
                                 _isConnected = false;
                                 PLCConnState = false;
-                                SaveErrToText("DB5读失败", $"ErrorCode:{DB05ReadResult}");
+                                SaveErrToText("DB5读失败", $"DB{_DB05Num} 起始0 长度{_DB05Len} ErrorCode:{DB05ReadResult}");
                                 continue;   // 原为 return，改为 continue 保持循环
                             }
 
@@ -383,7 +384,7 @@ namespace WCS_Services
                                 {
                                     _isConnected = false;
                                     PLCConnState = false;
-                                    SaveErrToText("DB5写回复失败", $"ErrorCode:{writeResult}");
+                                    SaveErrToText("DB5写回复失败", $"DB{_DB05Num} 起始72 长度4 ErrorCode:{writeResult}");
                                     continue;   // 原为 return，改为 continue
                                 }
 
@@ -425,7 +426,7 @@ namespace WCS_Services
                             {
                                 _isConnected = false;
                                 PLCConnState = false;
-                                SaveErrToText("DB6读失败", $"ErrorCode:{DB06ReadResult}");
+                                SaveErrToText("DB6读失败", $"DB{_DB06Num} 起始2 长度{_DB06Len} ErrorCode:{DB06ReadResult}");
                                 continue;   // 原为 return，改为 continue
                             }
 
@@ -485,7 +486,7 @@ namespace WCS_Services
                             {
                                 // 采集循环 100ms 一轮，失败只记一次，恢复后重新允许记录，避免刷日志
                                 _forkliftReadErrorLogged = true;
-                                SaveErrToText("牙叉机状态读失败", $"ErrorCode:{forkliftReadResult}");
+                                SaveErrToText("牙叉机状态读失败", $"DB{_DB06Num} 起始0 长度{forkliftBuffer.Length} ErrorCode:{forkliftReadResult}");
                             }
                         }
                     }
@@ -578,7 +579,21 @@ namespace WCS_Services
                 // 避免牙叉机上停着别的托盘时误报本次入库回退。
                 string plcPalno = (state.Palno ?? "").Trim();
                 string registeredPalno = (pending.Palno ?? "").Trim();
-                if (!string.IsNullOrEmpty(plcPalno) && !string.Equals(plcPalno, registeredPalno, StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrEmpty(registeredPalno))
+                {
+                    // nan_T 2026-12-14：托盘线扫码失败登记时托盘号为空，托盘号改用 DB102 读到的牙叉机托盘码
+                    if (string.IsNullOrEmpty(plcPalno))
+                    {
+                        ForkliftService.SetPendingRollback(forkliftCode, pending);
+                        SaveErrToText("外检回退",
+                            $"牙叉机{forkliftCode}低位可取货但DB102未读到托盘码，无法上报入库回退，继续等待");
+                        continue;
+                    }
+                    pending.Palno = plcPalno;
+                    SaveLogText($"{_ConveInfo.PLCSymbol}:外检回退",
+                        $"牙叉机{forkliftCode}登记托盘号为空，按DB102托盘码{plcPalno}上报入库回退");
+                }
+                else if (!string.IsNullOrEmpty(plcPalno) && !string.Equals(plcPalno, registeredPalno, StringComparison.OrdinalIgnoreCase))
                 {
                     // 不是登记的托盘：保留登记，等真正的托盘到位（下一次上升沿）再报
                     ForkliftService.SetPendingRollback(forkliftCode, pending);
@@ -586,7 +601,7 @@ namespace WCS_Services
                         $"牙叉机{forkliftCode}托盘码{plcPalno}与待回退托盘{registeredPalno}不一致，暂不上报入库回退");
                     continue;
                 }
-                if (string.IsNullOrEmpty(plcPalno))
+                else if (string.IsNullOrEmpty(plcPalno))
                 {
                     SaveLogText($"{_ConveInfo.PLCSymbol}:外检回退",
                         $"牙叉机{forkliftCode}未读到托盘码，按登记托盘{registeredPalno}上报入库回退");
@@ -649,7 +664,7 @@ namespace WCS_Services
                             {
                                 _isConnected = false;
                                 PLCConnState = false;
-                                SaveErrToText("DB4读失败", $"ErrorCode:{DB04ReadResult}");
+                                SaveErrToText("DB4读失败", $"DB{_DB04Num} 起始0 长度{_DB04Len} ErrorCode:{DB04ReadResult}");
                                 continue;   // 原为 return，改为 continue
                             }
 
@@ -659,7 +674,9 @@ namespace WCS_Services
                             if (lastbytestr == "10")
                             {
                                 var datalist = ConveSendMessCollection.Refesh();
-                                var SendMessList = datalist.FindAll(x => x.PLCIP == _ConveIP);
+                                // nan_T 2026-12-14：PLCIP 比较去掉空格并忽略大小写，避免库里格式差异导致指令一直不被发送
+                                var SendMessList = datalist.FindAll(x =>
+                                    string.Equals((x.PLCIP ?? "").Trim(), _ConveIP, StringComparison.OrdinalIgnoreCase));
 
                                 if (SendMessList != null && SendMessList.Any())
                                 {
@@ -677,13 +694,12 @@ namespace WCS_Services
                                                 SaveLogText("Send", "写入DB4前连接已断开，跳过");
                                                 continue;
                                             }
-
                                             var sendResult = _s7Client.DBWrite(_DB04Num, 0, _DB04Len, SendMess);
                                             if (sendResult != 0)
                                             {
                                                 _isConnected = false;
                                                 PLCConnState = false;
-                                                SaveErrToText("DB4写失败", $"ErrorCode:{sendResult}");
+                                                SaveErrToText("DB4写失败", $"DB{_DB04Num} 起始0 长度{_DB04Len} ErrorCode:{sendResult}");
 
                                                 // nan_T 2026-09-09：DB4 写入失败，指令落 retry_messages 表，
                                                 // 由 RetryBackgroundService 在连接恢复后自动重发（不再只写 txt）
@@ -721,6 +737,14 @@ namespace WCS_Services
                                                 }
                                                 catch { }
                                             }
+                                        }
+                                        else
+                                        {
+                                            // nan_T 2026-12-14：报文长度与 ConveInfo.DB4Len 不一致时 DB4 不会被写入，
+                                            // 原代码仍会删除指令（表现为“生成了但没下发”），这里补一条错误日志便于定位。
+                                            SaveErrToText("Send报文长度不符",
+                                                $"指令报文{SendMess.Length}字节与DB4长度{_DB04Len}不一致，未写入DB4，指令已丢弃: " +
+                                                $"MessType={ConveSendMess.MessType}, From={ConveSendMess.FromLocation}, To={ConveSendMess.ToLocation}, Palno={ConveSendMess.StUintID}");
                                         }
                                         ConveSendMessCollection.Remove(ConveSendMess.DataGuid);
                                     }

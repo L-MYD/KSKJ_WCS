@@ -16,6 +16,8 @@ using WCS_Api.Filters;
 namespace WCS_Api.Controllers
 {
     [Route("[controller]")]
+    // nan_T 2026-12-14：TES 回调只要收到消息就返回成功，WCS 内部处理失败只记日志，避免 TES 重发
+    [TesAlwaysSuccess]
     public class TESApiController : ControllerBase
     {
         ToTesApiService service = new ToTesApiService();

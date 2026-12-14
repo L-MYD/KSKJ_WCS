@@ -1370,7 +1370,11 @@ namespace WCS_Services
                     PalnoApplyReturn wmsToWcsReturn = await GetPalnoApply(taskmodel);
                     if (wmsToWcsReturn == null || wmsToWcsReturn.msgType != "S")
                     {
-                        throw new InvalidOperationException($"WMS托盘入库申请失败: {wmsToWcsReturn?.msgType} {wmsToWcsReturn?.msgText}");
+                        // nan_T 2026-12-14：申请入库失败（返回 F/异常）时，按「未组盘」同一套规则退回托盘，
+                        // 不再只抛异常把托盘丢在外检工位。
+                        string applyFailReason = $"WMS托盘入库申请失败({wmsToWcsReturn?.msgType} {wmsToWcsReturn?.msgText})";
+                        WriteLog(applyFailReason, true);
+                        await HandleInspectionInboundFailed(model, content, st, taskmodel.Palno, applyFailReason);
                     }
 
                     // nan_T 2026-12-12：场景二 WMS 未返回通道号，说明托盘未组盘。
@@ -1378,85 +1382,7 @@ namespace WCS_Services
                     // 注意：必须先判断 ToLocation，避免 WMS 同时不返回 WmsId 时漏掉回退通知。
                     if (string.IsNullOrWhiteSpace(wmsToWcsReturn.ToLocation))
                     {
-                        // nan_T 2026-12-13：外检工位 6002/6005 的 WMS 入库失败（未返回通道号）时，
-                        // 先把该工位在 TES 的流向切换为出库，再下发一条 TES 搬运任务把托盘退回牙叉机
-                        // （6002→6001、6005→6004），按约定不调用 /api/WMS/PalnoInboundRollback。
-                        string inspectionStation = (content.StationCode ?? "").Trim();
-                        string rollbackForklift = ForkliftService.GetForkliftByInspectionStation(inspectionStation);
-                        if (rollbackForklift != null)
-                        {
-                            try
-                            {
-                                StationReturn switchResult = setStationStatus(new TessetStationStatus
-                                {
-                                    stationCode = inspectionStation,
-                                    status = 11
-                                });
-                                WriteLog($"WMS未返回通道号，外检工位{inspectionStation}流向切换为出库: {switchResult?.ReturnUserMsg}");
-                            }
-                            catch (Exception switchEx)
-                            {
-                                WriteLog($"WMS未返回通道号，外检工位{inspectionStation}流向切换失败: {switchEx.Message}", true);
-                            }
-
-                            await CreateTesReturnTask(model, taskmodel.Palno, inspectionStation, rollbackForklift,
-                                "WMS未返回通道号，托盘未组盘", "InspectionReturnTask");
-                            throw new InvalidOperationException($"WMS未返回通道号，托盘未组盘；已将{inspectionStation}切换为出库流向并下发TES返回任务 {inspectionStation}→{rollbackForklift}，不调用入库回退接口");
-                        }
-
-                        string ungroupedPort = !string.IsNullOrWhiteSpace(st.WmsStationName)
-                            ? st.WmsStationName
-                            : content.StationCode;
-
-                        WriteLog($"WMS未返回通道号，托盘未组盘: palno={taskmodel.Palno}, 接驳口={ungroupedPort}", true);
-
-                        bool rollbackSuccess = false;
-                        try
-                        {
-                            WmsSimpleReturn backReturn = await PostPalletReturn(new PalletReturnModel
-                            {
-                                WcsId = taskmodel.WcsId,
-                                Palno = taskmodel.Palno,
-                                OutPort = ungroupedPort,
-                                Reason = "WMS未返回通道号，托盘未组盘"
-                            });
-                            rollbackSuccess = backReturn != null && backReturn.msgType == "S";
-                            WriteLog($"托盘未组盘，入库回退通知: palno={taskmodel.Palno}, 接驳口={ungroupedPort}, WMS返回={backReturn?.msgType} {backReturn?.msgText}");
-                        }
-                        catch (Exception backEx)
-                        {
-                            WriteLog($"托盘未组盘，入库回退通知失败: palno={taskmodel.Palno}, 异常={backEx.Message}", true);
-                        }
-
-                        string inboundStationCode = !string.IsNullOrWhiteSpace(st.StationCode)
-                            ? st.StationCode
-                            : content.StationCode;
-
-                        if (rollbackSuccess)
-                        {
-                            // 只有 WMS 已受理回退并下发返线任务，才把站点切为出库，避免托盘仍在牙叉机时被当作可用出库口
-                            try
-                            {
-                                StationReturn switchResult = setStationStatus(new TessetStationStatus
-                                {
-                                    stationCode = inboundStationCode,
-                                    status = 11
-                                });
-                                WriteLog($"托盘未组盘，入库站点{inboundStationCode}流向切换为出库: {switchResult?.ReturnUserMsg}");
-                            }
-                            catch (Exception switchEx)
-                            {
-                                WriteLog($"托盘未组盘，入库站点{inboundStationCode}流向切换失败: {switchEx.Message}", true);
-                            }
-                        }
-                        else
-                        {
-                            WriteLog($"托盘未组盘，入库回退未成功，站点{inboundStationCode}保持入库流向，等待人工处理", true);
-                        }
-
-                        throw new InvalidOperationException(rollbackSuccess
-                            ? "WMS未返回通道号，托盘未组盘；已上报入库回退并切换入库站点为出库流向"
-                            : "WMS未返回通道号，托盘未组盘；入库回退未成功，站点保持入库流向，请人工处理");
+                        await HandleInspectionInboundFailed(model, content, st, taskmodel.Palno, "WMS未返回通道号，托盘未组盘");
                     }
 
                     if (string.IsNullOrWhiteSpace(wmsToWcsReturn.WmsId))
@@ -1525,18 +1451,45 @@ namespace WCS_Services
                     //              等牙叉机“低位 + 可以取货”时由 PLC 采集循环调用入库回退接口上报托盘号和外检失败原因；
                     //   其他工位：保持原有立即上报逻辑。
                     string backPalno = content.Signal.BarCode;
+                    string backReason = $"外检失败(ErrorCode={content.Signal.ErrorCode})";
+                    if (content.Signal.ErrorReasons != null && content.Signal.ErrorReasons.Count > 0)
+                    {
+                        backReason = $"{backReason}:{string.Join(";", content.Signal.ErrorReasons)}";
+                    }
+
                     if (string.IsNullOrWhiteSpace(backPalno))
                     {
-                        WriteLog($"外检失败但未上报托盘条码，无法下发返回任务/回退上报: messageType={model.MessageType}, 站点={content.StationCode}", true);
+                        // nan_T 2026-12-14：托盘线扫码失败（50 消息没有托盘条码）时，托盘号改由 PLC DB102 牙叉机托盘码提供：
+                        // 先登记待回退（托盘号留空），等牙叉机“低位 + 可以取货”时读取 DB102 托盘码再上报 PalnoInboundRollback。
+                        string failStation = (content.StationCode ?? "").Trim();
+                        string failForklift = ForkliftService.GetForkliftByInspectionStation(failStation);
+                        if (model.MessageType == 50 && failForklift != null)
+                        {
+                            Stationstatus failStationStatus = StationstatusCollection.DataList
+                                .FirstOrDefault(x => x.TesCheckName == failStation)
+                                ?? StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == failStation);
+                            string failPort = !string.IsNullOrWhiteSpace(failStationStatus?.WmsStationName)
+                                ? failStationStatus.WmsStationName
+                                : failStation;
+
+                            // 托盘已退回，清掉 AGV 卸货登记
+                            ForkliftService.SetStationPallet(failPort, "");
+                            ForkliftService.SetPendingRollback(failForklift, new PalletReturnModel
+                            {
+                                WcsId = $"WCS{model.MessageID}",
+                                Palno = "",
+                                OutPort = failPort,
+                                Reason = $"{backReason}(扫码失败)"
+                            });
+                            WriteLog($"外检扫码失败，已登记待回退: 外检工位={failStation}, 牙叉机={failForklift}，托盘号待牙叉机到位后从DB102读取");
+                        }
+                        else
+                        {
+                            WriteLog($"外检失败但未上报托盘条码，无法下发返回任务/回退上报（未配置牙叉机映射时不从PLC取托盘号）: messageType={model.MessageType}, 站点={content.StationCode}", true);
+                        }
                     }
                     if (!string.IsNullOrWhiteSpace(backPalno))
                     {
-                        string backReason = $"外检失败(ErrorCode={content.Signal.ErrorCode})";
-                        if (content.Signal.ErrorReasons != null && content.Signal.ErrorReasons.Count > 0)
-                        {
-                            backReason = $"{backReason}:{string.Join(";", content.Signal.ErrorReasons)}";
-                        }
-
                         // nan_T 2026-12-13：检测设备（52号外检消息）外检失败，给 TES 下发返回搬运任务
                         // （siaz-H-01→sion-H-01，到达后放下托盘），按约定不再调用 WMS 入库回退接口。
                         if (model.MessageType == 52)
@@ -1734,6 +1687,97 @@ namespace WCS_Services
             WCS_Helper.LogHelper.Api(logOperation,
                 $"返回搬运任务创建成功: palno={palno}, TES任务={returnTask.TesTaskID}, {fromPosition}→{toPosition}, Unload=1");
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-14：外检成功后入库环节失败（WMS 申请入库失败，或申请成功但未返回通道号）的统一退回处理。
+        /// 6002/6005（有牙叉机映射）：先把工位流向切为出库，再下 TES 返回任务退回牙叉机（6002→6001、6005→6004），
+        /// 不调 WMS 回退接口；其他工位：调 /api/WMS/PalnoInboundRollback，成功后再把入库站点切为出库。
+        /// 处理完抛异常终止派单（托盘已退回，不再建入库任务）。
+        /// </summary>
+        private async Task HandleInspectionInboundFailed(ToWcsPublicParameters model, InspectionContent content,
+            Stationstatus st, string palno, string reason)
+        {
+            void WriteLog(string message, bool isError = false)
+            {
+                WCS_Helper.LogHelper.Api("HandleInspectionInboundFailed", message, isError);
+                Console.WriteLine($"[{DateTimeHelper.CnNow:yyyy-MM-dd HH:mm:ss}] {(isError ? "错误" : "信息")}: {message}");
+            }
+
+            string inspectionStation = (content.StationCode ?? "").Trim();
+            string rollbackForklift = ForkliftService.GetForkliftByInspectionStation(inspectionStation);
+            if (rollbackForklift != null)
+            {
+                try
+                {
+                    StationReturn switchResult = setStationStatus(new TessetStationStatus
+                    {
+                        stationCode = inspectionStation,
+                        status = 11
+                    });
+                    WriteLog($"{reason}，外检工位{inspectionStation}流向切换为出库: {switchResult?.ReturnUserMsg}");
+                }
+                catch (Exception switchEx)
+                {
+                    WriteLog($"{reason}，外检工位{inspectionStation}流向切换失败: {switchEx.Message}", true);
+                }
+
+                await CreateTesReturnTask(model, palno, inspectionStation, rollbackForklift, reason, "InspectionReturnTask");
+                throw new InvalidOperationException($"{reason}；已将{inspectionStation}切换为出库流向并下发TES返回任务 {inspectionStation}→{rollbackForklift}，不调用入库回退接口");
+            }
+
+            string outPort = !string.IsNullOrWhiteSpace(st.WmsStationName)
+                ? st.WmsStationName
+                : (content.StationCode ?? "");
+            WriteLog($"{reason}: palno={palno}, 接驳口={outPort}", true);
+
+            bool rollbackSuccess = false;
+            try
+            {
+                WmsSimpleReturn backReturn = await PostPalletReturn(new PalletReturnModel
+                {
+                    WcsId = $"WCS{model.MessageID}",
+                    Palno = palno,
+                    OutPort = outPort,
+                    Reason = reason
+                });
+                rollbackSuccess = backReturn != null && backReturn.msgType == "S";
+                WriteLog($"{reason}，入库回退通知: palno={palno}, 接驳口={outPort}, WMS返回={backReturn?.msgType} {backReturn?.msgText}");
+            }
+            catch (Exception backEx)
+            {
+                WriteLog($"{reason}，入库回退通知失败: palno={palno}, 异常={backEx.Message}", true);
+            }
+
+            string inboundStationCode = !string.IsNullOrWhiteSpace(st.StationCode)
+                ? st.StationCode
+                : (content.StationCode ?? "");
+
+            if (rollbackSuccess)
+            {
+                // 只有 WMS 已受理回退并下发返线任务，才把站点切为出库，避免托盘仍在牙叉机时被当作可用出库口
+                try
+                {
+                    StationReturn switchResult = setStationStatus(new TessetStationStatus
+                    {
+                        stationCode = inboundStationCode,
+                        status = 11
+                    });
+                    WriteLog($"{reason}，入库站点{inboundStationCode}流向切换为出库: {switchResult?.ReturnUserMsg}");
+                }
+                catch (Exception switchEx)
+                {
+                    WriteLog($"{reason}，入库站点{inboundStationCode}流向切换失败: {switchEx.Message}", true);
+                }
+            }
+            else
+            {
+                WriteLog($"{reason}，入库回退未成功，站点{inboundStationCode}保持入库流向，等待人工处理", true);
+            }
+
+            throw new InvalidOperationException(rollbackSuccess
+                ? $"{reason}；已上报入库回退并切换入库站点为出库流向"
+                : $"{reason}；入库回退未成功，站点保持入库流向，请人工处理");
         }
 
         /// <summary>接收 TES 的 61 号流向通知，先落库，再同步 GetStationFlow 使用的内存快照。</summary>

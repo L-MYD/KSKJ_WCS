@@ -1708,22 +1708,23 @@ namespace WCS_Services
             string rollbackForklift = ForkliftService.GetForkliftByInspectionStation(inspectionStation);
             if (rollbackForklift != null)
             {
+                // nan_T 2026-12-14：切换流向的是牙叉机 6001/6004，不是外检工位 6002/6005
                 try
                 {
                     StationReturn switchResult = setStationStatus(new TessetStationStatus
                     {
-                        stationCode = inspectionStation,
+                        stationCode = rollbackForklift,
                         status = 11
                     });
-                    WriteLog($"{reason}，外检工位{inspectionStation}流向切换为出库: {switchResult?.ReturnUserMsg}");
+                    WriteLog($"{reason}，牙叉机{rollbackForklift}流向切换为出库: {switchResult?.ReturnUserMsg}");
                 }
                 catch (Exception switchEx)
                 {
-                    WriteLog($"{reason}，外检工位{inspectionStation}流向切换失败: {switchEx.Message}", true);
+                    WriteLog($"{reason}，牙叉机{rollbackForklift}流向切换失败: {switchEx.Message}", true);
                 }
 
                 await CreateTesReturnTask(model, palno, inspectionStation, rollbackForklift, reason, "InspectionReturnTask");
-                throw new InvalidOperationException($"{reason}；已将{inspectionStation}切换为出库流向并下发TES返回任务 {inspectionStation}→{rollbackForklift}，不调用入库回退接口");
+                throw new InvalidOperationException($"{reason}；已将牙叉机{rollbackForklift}切换为出库流向并下发TES返回任务 {inspectionStation}→{rollbackForklift}，不调用入库回退接口");
             }
 
             string outPort = !string.IsNullOrWhiteSpace(st.WmsStationName)

@@ -55,6 +55,10 @@ namespace WCS_Services
         // nan_T 2026-12-14：牙叉机 6001/6004 最近一次采集状态快照，供前端实时监控页面读取（避免每次请求重复连 PLC）
         public static ConcurrentDictionary<string, ForkliftStateModel> ForkliftSnapshots =
             new ConcurrentDictionary<string, ForkliftStateModel>(StringComparer.OrdinalIgnoreCase);
+
+        // nan_T 2026-12-15：牙叉机上一周期的托盘号，用于检测“有托盘号 → 空”的边沿（出库口释放触发条件）
+        private static readonly ConcurrentDictionary<string, string> _lastForkliftPalno =
+            new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         // nan_T 2026-09-23：移除未使用的静态预留字段 plcstationcode/plcstationOutCode/tesstationcodeIn/tesstationcodeOut/wmsapiip
         // （原字段已被赋值但无任何读取点，编译器警告 CS0414；如后续业务需要，再从配置或常量补充）。
 
@@ -494,6 +498,9 @@ namespace WCS_Services
 
             foreach (ForkliftStateModel state in states)
             {
+                // nan_T 2026-12-15：先检测托盘号“有→空”的边沿（出库口释放），再刷新快照
+                CheckPalletRelease(state);
+
                 // nan_T 2026-12-14：刷新牙叉机状态快照，供前端实时监控页面读取
                 ForkliftSnapshots[state.ForkliftCode] = state;
 
@@ -607,6 +614,94 @@ namespace WCS_Services
                     }
                 });
             }
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-15：检测牙叉机托盘号“有 → 空”的边沿，触发一次出库口释放。
+        /// 只有 ToTesApiService 在整托 FO 回报成功后登记过待释放时才真正调用 PalnoRelease；
+        /// 取出登记即删除，保证同一次取离事件只上报一次；接驳口接下一位托盘时作废旧登记。
+        /// </summary>
+        private void CheckPalletRelease(ForkliftStateModel state)
+        {
+            if (state == null || string.IsNullOrWhiteSpace(state.ForkliftCode))
+                return;
+
+            string forkliftCode = state.ForkliftCode.Trim();
+            string currentPalno = (state.Palno ?? "").Trim();
+
+            // 启动/首次采集只记录基线，不补报历史
+            if (!_lastForkliftPalno.TryGetValue(forkliftCode, out string lastPalno))
+            {
+                _lastForkliftPalno[forkliftCode] = currentPalno;
+                return;
+            }
+
+            bool lastHasPallet = !string.IsNullOrWhiteSpace(lastPalno);
+            bool currentHasPallet = !string.IsNullOrWhiteSpace(currentPalno);
+
+            if (lastHasPallet && !currentHasPallet)
+            {
+                // 有 → 空：托盘已从接驳口被取走，检查是否有 FO 成功后的待释放登记
+                string wcsId = ForkliftService.TakePendingRelease(forkliftCode);
+                if (wcsId == null)
+                {
+                    // 无 FO 登记（例如 AGV 上料后经 TO 送入输送线），不释放出库口
+                    SaveLogText($"{_ConveSymbol}:出库口释放",
+                        $"牙叉机{forkliftCode}托盘号由{lastPalno}变空，但无待释放登记，跳过");
+                }
+                else
+                {
+                    Stationstatus station = StationstatusCollection.DataList.FirstOrDefault(x =>
+                        string.Equals((x.StationCode ?? "").Trim(), forkliftCode, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals((x.TesCheckName ?? "").Trim(), forkliftCode, StringComparison.OrdinalIgnoreCase));
+                    string outPort = (station?.WmsStationName ?? "").Trim();
+
+                    if (string.IsNullOrEmpty(outPort))
+                    {
+                        SaveErrToText("出库口释放",
+                            $"牙叉机{forkliftCode}在stationstatus中未配置WMS站点名，无法调用PalnoRelease，WcsId={wcsId}");
+                    }
+                    else
+                    {
+                        var releaseModel = new PalnoReleaseModel { OutPort = outPort, WcsId = wcsId };
+                        SaveLogText($"{_ConveSymbol}:出库口释放",
+                            $"牙叉机{forkliftCode}托盘号由{lastPalno}变空，调用PalnoRelease: OutPort={outPort}, WcsId={wcsId}");
+
+                        // 当前处于 PLC 采集锁内，HTTP 调用放后台执行，避免阻塞 PLC 轮询
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                WmsSimpleReturn releaseReturn = await toTesApiService.PostPalnoRelease(releaseModel);
+                                if (releaseReturn != null && releaseReturn.msgType == "S")
+                                {
+                                    SaveLogText($"{_ConveSymbol}:出库口释放",
+                                        $"PalnoRelease成功: OutPort={outPort}, WcsId={wcsId}, 返回={releaseReturn.msgType} {releaseReturn.msgText}");
+                                }
+                                else
+                                {
+                                    // 接口说明：超时或响应丢失时先核对本轮结果，不自动补报，避免重复释放
+                                    SaveErrToText("出库口释放",
+                                        $"PalnoRelease未成功: OutPort={outPort}, WcsId={wcsId}, 返回={releaseReturn?.msgType} {releaseReturn?.msgText}，请核对后再决定是否补报");
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                SaveErrToText("出库口释放", $"PalnoRelease异常: OutPort={outPort}, WcsId={wcsId}, {ex.Message}");
+                            }
+                        });
+                    }
+                }
+            }
+            else if (!lastHasPallet && currentHasPallet)
+            {
+                // 接驳口已接下一位托盘：上一托尚未完成的释放事件作废
+                ForkliftService.ClearPendingRelease(forkliftCode);
+                SaveLogText($"{_ConveSymbol}:出库口释放",
+                    $"牙叉机{forkliftCode}重新有托盘号{currentPalno}，作废上一托未完成的出库口释放登记");
+            }
+
+            _lastForkliftPalno[forkliftCode] = currentPalno;
         }
 
         // nan_T 2026-09-09：async void → async Task，异常可被 Task 观测而不是直接崩溃进程

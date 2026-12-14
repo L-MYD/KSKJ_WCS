@@ -44,6 +44,9 @@ namespace WCS_IServices
         /// <summary>nan_T 2026-12-12：托盘到位上报（/api/WMS/WCSTaskFinish，Statu=YC）</summary>
         Task<WmsSimpleReturn> PostPalletArrive(WCSTaskFinishModel model);
 
+        /// <summary>nan_T 2026-12-15：出库口释放（/api/WMS/PalnoRelease），整托 FO 成功后托盘被取走时调用</summary>
+        Task<WmsSimpleReturn> PostPalnoRelease(PalnoReleaseModel model);
+
         /// <summary>处理工位消息（60号报文）</summary>
         Task GetStationMess(MessageType60 model);
     }

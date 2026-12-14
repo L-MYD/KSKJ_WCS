@@ -1025,14 +1025,19 @@ const showForceCompleteButton = computed(() => {
 })
 
 // ✅ 优先级辅助函数
-const getPriorityType = (priority: number) => {
-  if (priority <= 2) return 'danger'
-  if (priority === 3) return 'warning'
+const getPriorityType = (priority?: number | string) => {
+  // nan_T 2026-12-15：宁波后端没有 Priority 字段，缺失时不能直接比较/调用 toString，否则表格行渲染报错
+  if (priority === undefined || priority === null || priority === '') return 'info'
+  const value = Number(priority)
+  if (Number.isNaN(value)) return 'info'
+  if (value <= 2) return 'danger'
+  if (value === 3) return 'warning'
   return 'info'
 }
-const getPriorityLabel = (priority: number) => {
+const getPriorityLabel = (priority?: number | string) => {
+  if (priority === undefined || priority === null || priority === '') return '-'
   const map: Record<number, string> = { 1: '最高', 2: '高', 3: '中', 4: '低', 5: '最低' }
-  return map[priority] || priority.toString()
+  return map[Number(priority)] || String(priority)
 }
 
 // 获取状态标签类型

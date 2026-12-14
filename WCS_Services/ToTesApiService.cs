@@ -573,6 +573,33 @@ namespace WCS_Services
                         ? TaskDbContext.UpdateSortingTaskState(tcm) : TaskDbContext.UpdateStatusAsync(tcm);
                     WriteLog($"数据库更新结果: {reupdate} 条记录受影响");
 
+                    // nan_T 2026-12-15：整托出库 FO 回报成功后登记出库口释放，
+                    // 等 PLC 报牙叉机托盘号由有变空（托盘被 AGV 取走）时调用 /api/WMS/PalnoRelease。
+                    if (taskmodel.Statu == "FO")
+                    {
+                        string releaseForklift = ForkliftService.GetForkliftByStation(trw.TargetLocation);
+                        if (releaseForklift != null)
+                        {
+                            string? livePalno = PLCService.ForkliftSnapshots.TryGetValue(releaseForklift, out var liveState)
+                                ? (liveState?.Palno ?? "").Trim()
+                                : null;
+
+                            // 快照尚未建立时先登记；已有快照时必须与本次任务托盘号一致，
+                            // 避免 FO 重复回调时把接驳口上的下一托误登记成待释放。
+                            if (livePalno == null
+                                || string.Equals(livePalno, (trw.Podid ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+                            {
+                                ForkliftService.SetPendingRelease(releaseForklift, trw.WcsId);
+                                WriteLog($"FO回报成功，登记出库口释放: 牙叉机={releaseForklift}, WcsId={trw.WcsId}, " +
+                                         $"当前托盘={(string.IsNullOrEmpty(livePalno) ? "未知" : livePalno)}");
+                            }
+                            else
+                            {
+                                WriteLog($"FO回报成功，但牙叉机{releaseForklift}当前托盘{livePalno}与任务托盘{trw.Podid}不一致，不登记出库口释放", true);
+                            }
+                        }
+                    }
+
                     // nan_T 2026-12-14：按现场要求，给 PLC 的指令只保留 AgvUnload 下发的 TO；
                     // 任务完成后原有的 TT（空托盘回垛）、OM（清位）指令不再生成，原有逻辑整体停用。
                     WriteLog("=== 处理成功完成 ===");
@@ -1392,6 +1419,12 @@ namespace WCS_Services
                     //              等牙叉机“低位 + 可以取货”时由 PLC 采集循环调用入库回退接口上报托盘号和外检失败原因；
                     //   其他工位：保持原有立即上报逻辑。
                     string backPalno = content.Signal.BarCode;
+                    // nan_T 2026-12-15：52号外检的托盘号在 content.result.podID，扫码失败时 signal.barCode 可能为空，
+                    // 用 podID 兜底，保证外检失败仍能下发 TES 返回任务。
+                    if (string.IsNullOrWhiteSpace(backPalno) && model.MessageType == 52)
+                    {
+                        backPalno = (content.PodId ?? "").Trim();
+                    }
                     string backReason = $"外检失败(ErrorCode={content.Signal.ErrorCode})";
                     if (content.Signal.ErrorReasons != null && content.Signal.ErrorReasons.Count > 0)
                     {
@@ -1426,7 +1459,8 @@ namespace WCS_Services
                         }
                         else
                         {
-                            WriteLog($"外检失败但未上报托盘条码，无法下发返回任务/回退上报（未配置牙叉机映射时不从PLC取托盘号）: messageType={model.MessageType}, 站点={content.StationCode}", true);
+                            // nan_T 2026-12-15：52号已用 result.podID 兜底，仍为空说明报文既无条码也无托盘号
+                            WriteLog($"外检失败且无法取得托盘号（signal.barCode 与 result.podID 均为空），无法下发返回任务/回退上报: messageType={model.MessageType}, 站点={content.StationCode}", true);
                         }
                     }
                     if (!string.IsNullOrWhiteSpace(backPalno))
@@ -2372,6 +2406,16 @@ namespace WCS_Services
         public async Task<WmsSimpleReturn> PostPalletArrive(WCSTaskFinishModel model)
         {
             return await PostWmsSimple("api/WMS/WCSTaskFinish", model, "PostPalletArrive", "托盘到位上报(YC)");
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-15：出库口释放（POST /api/WMS/PalnoRelease）。
+        /// 整托出库 FO 回报成功后，等待托盘被 AGV 取走（牙叉机托盘号由有变空），
+        /// 按实际接驳口（OUT01/OUT02）调用一次，WMS 据此释放口位并归档任务。
+        /// </summary>
+        public async Task<WmsSimpleReturn> PostPalnoRelease(PalnoReleaseModel model)
+        {
+            return await PostWmsSimple("api/WMS/PalnoRelease", model, "PostPalnoRelease", "出库口释放");
         }
 
         /// <summary>

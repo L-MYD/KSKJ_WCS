@@ -105,6 +105,38 @@ namespace WCS_Services
             return model;
         }
 
+        /// <summary>
+        /// nan_T 2026-12-15：出库口释放待上报登记（牙叉机编号 → WCS 流水号）。
+        /// 整托出库 FO 回报成功后登记；PLC 报牙叉机托盘号由有变空（托盘被取走）时取出并调用 PalnoRelease，
+        /// 取出即删除，保证同一次取离事件只上报一次。
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, string> PendingReleases =
+            new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>登记出库口待释放（同一牙叉机只保留最新一条）。</summary>
+        public static void SetPendingRelease(string forkliftCode, string wcsId)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return;
+            PendingReleases[forkliftCode.Trim()] = wcsId ?? "";
+        }
+
+        /// <summary>取出并移除指定牙叉机的待释放登记；无登记返回 null。</summary>
+        public static string TakePendingRelease(string forkliftCode)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return null;
+            return PendingReleases.TryRemove(forkliftCode.Trim(), out string wcsId) ? wcsId : null;
+        }
+
+        /// <summary>
+        /// 作废指定牙叉机的待释放登记。
+        /// 用于接驳口已接下一位托盘时，上一托尚未完成的释放事件不再上报。
+        /// </summary>
+        public static void ClearPendingRelease(string forkliftCode)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return;
+            PendingReleases.TryRemove(forkliftCode.Trim(), out _);
+        }
+
         /// <summary>接驳口 → 已卸货托盘号（AGV 卸货完成时由 WMS 上报）。</summary>
         private static readonly ConcurrentDictionary<string, string> StationPallets =
             new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);

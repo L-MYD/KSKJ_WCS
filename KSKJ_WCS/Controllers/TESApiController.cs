@@ -214,7 +214,9 @@ namespace WCS_Api.Controllers
                 {
                     RobotId = railContent.RobotId,
                     StationCode = railContent.StationCode,
-                    Signal = signal
+                    Signal = signal,
+                    // nan_T 2026-12-15：保留 result.podID，52号外检失败且无条码时用于返回任务兜底
+                    PodId = railContent.Result.PodId ?? string.Empty
                 };
                 await service.receiveTaskPallent(parm, content);
                 return Ok(ToWcsPublicReturnValue.Success("succ"));

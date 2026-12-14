@@ -60,6 +60,13 @@ namespace WCS_Models.TESModel
         public string StationCode { get; set; } = string.Empty;
 
         /// <summary>
+        /// nan_T 2026-12-15：52号轨道外检的 content.result.podID（虚拟托盘号）。
+        /// 50号消息没有该字段；52号扫码失败、signal.barCode 为空时用它对返回任务兜底。
+        /// </summary>
+        [JsonProperty("podID")]
+        public string PodId { get; set; } = string.Empty;
+
+        /// <summary>
         /// 检测信号数据
         /// </summary>
         [JsonProperty("signal")]

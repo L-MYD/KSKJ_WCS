@@ -397,18 +397,7 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <!-- NAN_T 2026-09-24: 输送线（PLC）指令类型列 -->
-        <el-table-column
-          v-if="visibleColumns.includes('ConveMessType')"
-          prop="ConveMessType"
-          label="指令类型"
-          width="100"
-        >
-          <template #default="{ row }">
-            <el-tag v-if="row.ConveMessType" size="small" type="warning">{{ row.ConveMessType }}</el-tag>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
+        <!-- nan_T 2026-12-15：宁波项目不展示 PLC 指令类型，移除“指令类型”列 -->
         <!-- NAN_T 2026-09-24: 关联任务数（同一 WMS 任务号下的记录条数） -->
         <el-table-column
           v-if="visibleColumns.includes('SubTaskCount')"
@@ -567,9 +556,6 @@
                 </el-table-column>
                 <el-table-column prop="MoveStage" label="任务节点" width="110">
                   <template #default="{ row }">{{ row.MoveStage || '-' }}</template>
-                </el-table-column>
-                <el-table-column prop="ConveMessType" label="指令类型" width="100">
-                  <template #default="{ row }">{{ row.ConveMessType || '-' }}</template>
                 </el-table-column>
                 <el-table-column prop="CreationTime" label="创建时间" width="160">
                   <template #default="{ row }">{{ formatTime(row.CreationTime) }}</template>
@@ -947,7 +933,6 @@ const allColumns = [
   { key: 'CurrentPosition', title: '起始位置' },
   { key: 'TargetLocation', title: '目标位置' },
   { key: 'MoveStage', title: '任务节点' },   // NAN_T 2026-09-24: 跨地图移库阶段
-  { key: 'ConveMessType', title: '指令类型' },   // NAN_T 2026-09-24: 输送线任务指令类型
   { key: 'SubTaskCount', title: '关联数' },   // NAN_T 2026-09-24: 同一WMS任务号下的关联任务条数
   { key: 'AGVId', title: 'AGV设备' },
   { key: 'CreationTime', title: '创建时间' },
@@ -956,7 +941,7 @@ const allColumns = [
 ]
 
 // ✅ 默认显示优先级列
-const visibleColumns = ref(['TesTaskID', 'WmsTaskID', 'WmsTaskType', 'Statu', 'Priority', 'Podid', 'CurrentPosition', 'TargetLocation', 'MoveStage', 'ConveMessType', 'SubTaskCount', 'CreationTime'])
+const visibleColumns = ref(['TesTaskID', 'WmsTaskID', 'WmsTaskType', 'Statu', 'Priority', 'Podid', 'CurrentPosition', 'TargetLocation', 'MoveStage', 'SubTaskCount', 'CreationTime'])
 
 // 计算属性
 const detailDialogTitle = computed(() => {
@@ -1611,7 +1596,7 @@ const loadQueryParams = () => {
       if (savedColumns) {
         // NAN_T 2026-09-24: 保留用户已保存的列，并补入新增的默认列（如 MoveStage），避免新列被旧配置隐藏
         const saved = JSON.parse(savedColumns) as string[]
-        const defaultCols = ['TesTaskID', 'WmsTaskID', 'WmsTaskType', 'Statu', 'Priority', 'Podid', 'CurrentPosition', 'TargetLocation', 'MoveStage', 'ConveMessType', 'SubTaskCount', 'CreationTime']
+        const defaultCols = ['TesTaskID', 'WmsTaskID', 'WmsTaskType', 'Statu', 'Priority', 'Podid', 'CurrentPosition', 'TargetLocation', 'MoveStage', 'SubTaskCount', 'CreationTime']
         visibleColumns.value = [...new Set([...saved, ...defaultCols.filter(c => !saved.includes(c))])]
       }
     } catch (error) {

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -24,8 +25,10 @@ namespace WCS_Models.WCSModel
         public string Wmsreference { get; set; }
 
         /// <summary>
-        /// 容器号
+        /// nan_T 2026-12-15：现场 jx_storagelocation 表只有 location/originalcode/wmsreference 三列，
+        /// 没有容器号列。保留该属性供旧代码使用，但不参与 EF 映射，避免查询报 Unknown column 'PodID'。
         /// </summary>
-        public string PodID { get; set; }   // 新增
+        [NotMapped]
+        public string PodID { get; set; }
     }
 }

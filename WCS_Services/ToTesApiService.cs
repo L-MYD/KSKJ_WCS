@@ -120,6 +120,9 @@ namespace WCS_Services
                 return false;
             if (trw.WmsTaskType == SortingStationService.PickingTaskType)
                 return true;
+            // nan_T 2026-12-15：回库任务即使目标命中站台（如外检失败退回 6001/6004），也不能按出库 FO 处理
+            if (trw.WmsTaskType == "回库任务")
+                return false;
             return StationNameModelCollection.DataList.Any(x => x.TesStationName == trw.TargetLocation);
         }
 
@@ -408,6 +411,10 @@ namespace WCS_Services
                     Palno = trw.Podid
                 };
                 WriteLog($"构建请求对象: wcsid={taskmodel.WcsId}, palno={taskmodel.Palno}");
+                // nan_T 2026-12-15：WCS 自发任务（外检失败返回、入库失败退回）没有真实 WMS 任务号，
+                // WmsTaskID 直接沿用了 WcsId，用于和 WMS 下发任务区分。
+                bool wcsTriggeredTask = !string.IsNullOrWhiteSpace(trw.WmsTaskID)
+                    && string.Equals(trw.WmsTaskID, trw.WcsId, StringComparison.OrdinalIgnoreCase);
                 int statu = content.Status;
                 switch (statu)
                 {
@@ -495,6 +502,23 @@ namespace WCS_Services
                         break;
                 }
 
+                // nan_T 2026-12-15：WCS 自发任务只更新本地状态，
+                // 不向 WMS 上报 FO/PF/YC，也不登记 PalnoRelease（WMS 侧没有对应的 WMS 任务号）。
+                if (wcsTriggeredTask)
+                {
+                    var localTask = new TescorrespondsWms
+                    {
+                        TesTaskID = content.TaskID.ToString(),
+                        Statu = trw.Statu,
+                        TargetLocation = trw.TargetLocation,
+                        WcsId = trw.WcsId,
+                        CompletionTime = (content.Status == 4 || content.Status == 5) ? DateTimeHelper.CnNow : null
+                    };
+                    int localUpdated = TaskDbContext.UpdateStatusAsync(localTask);
+                    WriteLog($"WCS自发任务仅更新本地状态: {trw.Statu}, WcsId={trw.WcsId}, TES任务={content.TaskID}, 更新行数={localUpdated}");
+                    return;
+                }
+
                 // 收到拣选或紧急出库完成时占用目标站点，回库收到最终货位完成 PF 时释放起点。
                 // 先保存站点状态再向 WMS 回报，到通道的 IF 继续走申请具体货位流程。
                 bool sortingStationCompleted = content.Status == 4 && managedSortingTask
@@ -536,7 +560,7 @@ namespace WCS_Services
                         };
                         DesExt desExt = new DesExt { Unload = 1 };
                         TaskExt taskExt = new TaskExt { AutoToRest = 1 };
-                        TaskReqsonModel trm = CreateMoveTask(tesmodel, desExt, taskExt);
+                        TaskReqsonModel trm = CreateMoveTask(tesmodel, desExt, taskExt, enqueueOnFailure: false);
                         if (trm?.returnUserMsg == "成功")
                         {
                             WriteLog($"更新任务状态:{trw.Statu}");
@@ -1397,7 +1421,7 @@ namespace WCS_Services
                     };
                     WriteLog($"创建入库首段任务: wcsId={inboundTask.WcsId}, WMS任务={inboundTask.WmsTaskID}, 托盘={inboundTask.Podid}, TES起点={inboundTask.CurrentPosition}, WMS通道={wmsToWcsReturn.ToLocation}, TES通道={inboundTask.TargetLocation}");
                     TaskReqsonModel tesResult = CreateMoveTask(tesModel,
-                        new DesExt { Unload = 0 }, new TaskExt { AutoToRest = 0 });
+                        new DesExt { Unload = 0 }, new TaskExt { AutoToRest = 0 }, enqueueOnFailure: false);
                     if (tesResult == null || tesResult.returnCode != 0 || tesResult.data == null || tesResult.data.taskID <= 0)
                         throw new InvalidOperationException($"TES首段任务未确认创建成功: {tesResult?.returnMsg} {tesResult?.returnUserMsg}；已保留派单记录，请核对TES后处理");
 
@@ -1650,7 +1674,7 @@ namespace WCS_Services
             };
             // Unload=1：到达后退回位置后放下托盘，不能漏传
             TaskReqsonModel tesResult = CreateMoveTask(tesModel,
-                new DesExt { Unload = 1 }, new TaskExt { AutoToRest = 1 });
+                new DesExt { Unload = 1 }, new TaskExt { AutoToRest = 1 }, enqueueOnFailure: false);
             if (tesResult == null || tesResult.returnCode != 0 || tesResult.data == null || tesResult.data.taskID <= 0)
                 throw new InvalidOperationException($"TES返回搬运任务未确认创建成功: {tesResult?.returnMsg} {tesResult?.returnUserMsg}；已保留任务记录，请核对TES后处理");
 

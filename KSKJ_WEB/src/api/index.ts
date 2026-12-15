@@ -165,9 +165,7 @@ export const wmsReportApi = {
 
 // ==================== 实时监控 ====================
 export const monitoringApi = {
-  // PLC 连接状态 + DB5/DB6 快照
-  getPlcStatus: (): Promise<any> => api.get('/Data/plc-status'),
-  // 牙叉机 6001 / 6004 实时状态
+  // 牙叉机 6001 / 6004 实时状态（本项目只读取牙叉机，不展示 PLC 指令/DB 数据块）
   getForklifts: (): Promise<any> => api.get('/Data/forklifts'),
   // 站点流向/映射状态
   getStationStatus: (): Promise<any> => api.get('/Data/station-status'),

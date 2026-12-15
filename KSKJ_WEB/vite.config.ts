@@ -47,7 +47,7 @@ export default defineConfig(({ mode }) => {
     server: {
       // nan_T 2026-12-15：本机 8084 端口监听被系统拒绝，改用 8090 + IPv4
       host: '127.0.0.1',
-      port: 8090,
+      port: 8191,
       strictPort: true,
       proxy: useMock
         ? undefined
@@ -55,7 +55,7 @@ export default defineConfig(({ mode }) => {
             // 开发环境代理到 KSKJ_WCS 后端，避免 Cookie/CORS 跨域问题
             // 默认指向正式部署地址，可用环境变量 VITE_API_TARGET 覆盖（如本地联调 http://localhost:5080）
             '/api': {
-              target: process.env.VITE_API_TARGET || 'http://192.168.4.94:5080',
+              target: process.env.VITE_API_TARGET || 'http://localhost:5080',
               changeOrigin: true
             }
           }

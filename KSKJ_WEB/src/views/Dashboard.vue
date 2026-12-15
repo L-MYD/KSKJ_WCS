@@ -91,7 +91,7 @@
               <div style="display: flex; gap: 8px;">
                 <el-input
                   v-model="searchKeyword"
-                  placeholder="按点位/巷道号/WMS货位/库区搜索"
+                  placeholder="按点位/巷道号/WMS货位搜索"
                   clearable
                   style="width: 300px;"
                   @clear="handleSearch"
@@ -111,11 +111,10 @@
             max-height="400"
             v-loading="storagelocationLoading"
           >
-            <!-- nan_T 2026-12-14：字段对齐宁波后端 jx_storagelocation 表 -->
+            <!-- nan_T 2026-12-15：jx_storagelocation 只有 location/originalcode/wmsreference 三列 -->
             <el-table-column prop="location" label="TES点位" min-width="150" />
-            <el-table-column prop="originalcode" label="TES巷道号" min-width="150" />
+            <el-table-column prop="originalcode" label="TES巷道号" min-width="180" />
             <el-table-column prop="wmsreference" label="WMS货位地址" min-width="180" />
-            <el-table-column prop="podID" label="容器号" min-width="150" />
           </el-table>
           <el-pagination
             v-if="storagelocationTotal > 0"

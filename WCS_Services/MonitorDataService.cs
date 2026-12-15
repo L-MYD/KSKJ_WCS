@@ -200,8 +200,7 @@ namespace WCS_Services
                 source = source.Where(s =>
                     (s.Location ?? "").Contains(keyword) ||
                     (s.Originalcode ?? "").Contains(keyword) ||
-                    (s.Wmsreference ?? "").Contains(keyword) ||
-                    (s.PodID ?? "").Contains(keyword));
+                    (s.Wmsreference ?? "").Contains(keyword));
             }
 
             int total = await source.CountAsync();

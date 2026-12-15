@@ -76,6 +76,10 @@ namespace WCS_Services
         // nan_T 2026-10-30：记录上一次已上报的联机状态，用于设备状态变化去重（协议要求触发时调用，不要频繁调用）
         private bool? _lastDeviceStatuOnline;
 
+        // nan_T 2026-12-15：设备状态上报最小间隔，避免 PLC 连接抖动时 A/B 状态反复上报
+        private static readonly TimeSpan DeviceStatuMinInterval = TimeSpan.FromMinutes(5);
+        private DateTime _lastDeviceStatuSendTime = DateTime.MinValue;
+
         // nan_T 2026-12-13：牙叉机“低位 + 可以取货”上一周期状态，用于外检失败托盘回退的上升沿检测
         private bool _forklift6001Ready;
         private bool _forklift6004Ready;
@@ -265,9 +269,19 @@ namespace WCS_Services
         /// </summary>
         private void ReportDeviceStatu(bool online, string errorReason)
         {
+            // 状态没变化不报
             if (_lastDeviceStatuOnline.HasValue && _lastDeviceStatuOnline.Value == online)
                 return;
+
+            // nan_T 2026-12-15：状态变化后 5 分钟内最多上报一次，抑制 PLC 抖动导致的反复上报；
+            // 冷却期间不更新 _lastDeviceStatuOnline，冷却结束后若状态仍不同，会补报最新状态。
+            DateTime now = DateTimeHelper.CnNow;
+            if (_lastDeviceStatuSendTime != DateTime.MinValue
+                && now - _lastDeviceStatuSendTime < DeviceStatuMinInterval)
+                return;
+
             _lastDeviceStatuOnline = online;
+            _lastDeviceStatuSendTime = now;
 
             string wcsId = $"WCS{DateTimeOffset.Now.ToUnixTimeSeconds()}{Guid.NewGuid().ToString("N").Substring(0, 4)}";
             DeviceStatuModel model = new DeviceStatuModel

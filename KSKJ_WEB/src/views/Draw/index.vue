@@ -3,10 +3,9 @@
     <div class="page-header">
       <h1>实时监控</h1>
       <div class="control-bar">
-        <el-tag :type="plcStatus.connected ? 'success' : 'danger'" size="large">
-          PLC {{ plcStatus.connected ? '已连接' : '未连接' }}
+        <el-tag :type="forkliftReadOk ? 'success' : 'danger'" size="large">
+          牙叉机读取{{ forkliftReadOk ? '正常' : '异常' }}
         </el-tag>
-        <el-tag type="info">IP: {{ plcStatus.plcIp || '-' }}</el-tag>
         <el-button type="primary" @click="refreshAll">
           <el-icon><Refresh /></el-icon>
           刷新
@@ -56,24 +55,7 @@
       </el-col>
     </el-row>
 
-    <!-- PLC 数据块快照 -->
-    <el-card class="block-card">
-      <template #header>
-        <div class="card-header">
-          <span>PLC 数据块快照</span>
-        </div>
-      </template>
-      <el-row :gutter="20">
-        <el-col :span="12">
-          <div class="block-title">DB5</div>
-          <pre class="block-content">{{ plcStatus.db5 || '暂无数据' }}</pre>
-        </el-col>
-        <el-col :span="12">
-          <div class="block-title">DB6</div>
-          <pre class="block-content">{{ plcStatus.db6 || '暂无数据' }}</pre>
-        </el-col>
-      </el-row>
-    </el-card>
+    <!-- nan_T 2026-12-15：本项目只读取牙叉机、只在 AgvUnload 写 TO，不再展示 PLC 指令/DB 数据块 -->
 
     <!-- 站点流向 -->
     <el-card class="table-card">
@@ -132,7 +114,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Timer } from '@element-plus/icons-vue'
 import { monitoringApi } from '@/api'
@@ -151,13 +133,8 @@ const loadingStation = ref(false)
 const loadingDock = ref(false)
 const autoRefresh = ref(true)
 const lastUpdateTime = ref('')
-
-const plcStatus = reactive({
-  connected: false,
-  plcIp: '',
-  db5: '',
-  db6: ''
-})
+// nan_T 2026-12-15：只用牙叉机读取结果判断通讯状态，不再查询 PLC 指令/DB 状态
+const forkliftReadOk = ref(false)
 
 const forklifts = ref<ForkliftState[]>([
   { forkliftCode: '6001', isHigh: false, isLow: false, canPickup: false, canPlace: false, palno: '' },
@@ -187,23 +164,11 @@ const getOccupyType = (status: number) => {
   return map[status] ?? 'info'
 }
 
-const loadPlcStatus = async () => {
-  try {
-    const response = await monitoringApi.getPlcStatus()
-    const data = response.data || {}
-    plcStatus.connected = !!data.connected
-    plcStatus.plcIp = data.plcIp || ''
-    plcStatus.db5 = data.db5 || ''
-    plcStatus.db6 = data.db6 || ''
-  } catch (error) {
-    console.error('加载 PLC 状态失败:', error)
-  }
-}
-
 const loadForklifts = async () => {
   try {
     const response = await monitoringApi.getForklifts()
     const list = Array.isArray(response.data) ? response.data : []
+    forkliftReadOk.value = list.length > 0
     if (list.length > 0) {
       forklifts.value = list.map((item: any) => ({
         forkliftCode: item.forkliftCode,
@@ -215,6 +180,7 @@ const loadForklifts = async () => {
       }))
     }
   } catch (error) {
+    forkliftReadOk.value = false
     console.error('加载牙叉机状态失败:', error)
   }
 }
@@ -246,7 +212,7 @@ const loadAgvDocks = async () => {
 const refreshAll = async () => {
   loading.value = true
   try {
-    await Promise.all([loadPlcStatus(), loadForklifts(), loadStations(), loadAgvDocks()])
+    await Promise.all([loadForklifts(), loadStations(), loadAgvDocks()])
     lastUpdateTime.value = new Date().toLocaleString('zh-CN')
   } catch (error) {
     ElMessage.error('刷新失败')
@@ -294,11 +260,5 @@ h1 { margin: 0; color: #333; font-size: 24px; font-weight: 500; }
 .pallet-info { display: flex; align-items: center; }
 .pallet-info .label { color: #606266; }
 .empty, .muted { color: #c0c4cc; }
-.block-card, .table-card { margin-bottom: 20px; }
-.block-title { font-weight: 600; margin-bottom: 8px; color: #606266; }
-.block-content {
-  margin: 0; padding: 12px; background: #f5f7fa; border-radius: 6px;
-  min-height: 80px; max-height: 160px; overflow: auto;
-  font-size: 12px; color: #606266; white-space: pre-wrap; word-break: break-all;
-}
+.table-card { margin-bottom: 20px; }
 </style>

@@ -286,13 +286,7 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <!-- NAN_T 2026-09-24: 输送线（PLC）指令类型列 -->
-        <el-table-column prop="ConveMessType" label="指令类型" width="100">
-          <template #default="{ row }">
-            <el-tag v-if="row.ConveMessType" size="small" type="warning">{{ row.ConveMessType }}</el-tag>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
+        <!-- nan_T 2026-12-15：宁波项目不展示 PLC 指令类型列 -->
         <!-- NAN_T 2026-09-24: 关联任务数（同一 WMS 任务号下的记录条数） -->
         <el-table-column prop="SubTaskCount" label="关联数" width="90">
           <template #default="{ row }">

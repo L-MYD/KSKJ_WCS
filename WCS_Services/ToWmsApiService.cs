@@ -98,7 +98,6 @@ namespace WCS_Services
 
                 string fromlococation = model.FromLocation,
                     tolococation = model.ToLocation;
-                string tasktype = "";
 
                 // 起始地映射：优先按站台（口地址）解析，其次按货位解析，最后保留 WMS 原始编码
                 StationNameModel fromstationname = StationNameModelCollection.DataList.FirstOrDefault(x => x.WmsStationName == model.FromLocation);
@@ -145,13 +144,11 @@ namespace WCS_Services
                 {
                     desext.Unload = 1;
                     taskExt.AutoToRest = 1;
-                    tasktype = "出库任务";
                 }
                 else
                 {
                     desext.Unload = 0;
                     taskExt.AutoToRest = 0;
-                    tasktype = "入库任务";
                 }
 
                 WriteLog($"当前目标位置: {model.ToLocation}, 当前TES目标位置{tolococation},当前WMS初始位置: {model.FromLocation},当前TES初始位置{fromlococation}, 任务ID: {model.WmsId}");
@@ -163,22 +160,15 @@ namespace WCS_Services
                     // nan_T 2026-10-30：字典缺失时按未占用处理，避免空引用
                     if (stationstatus != null && stationstatus.Status == "占用")
                     {
-                        WriteLog($"目标站台 {tolococation} 当前状态为占用，无法创建搬运任务");
-                        WMSTaskDis wMSTaskDis = new WMSTaskDis
+                        // nan_T 2026-12-15：原实现把任务写入无人消费的 WMSTaskDis 表并给 WMS 返回 S，
+                        // 任务实际会永久搁置；现改为明确返回 F，由 WMS 在站点释放后重试下发。
+                        WriteLog($"目标站台 {tolococation} 当前状态为占用，拒绝创建搬运任务，返回 WMS 重试");
+                        return new WcsReturn
                         {
-                            WmsId = model.WmsId,
-                            WcsId = getWCSTaskID(),
-                            FromLocation = fromlococation,
-                            ToLocation = tolococation,
-                            Palno = model.Palno,
-                            IfPicking = model.IfPicking,
-                            Num = model.Num,
-                            TaskType = tasktype,
+                            msgType = "F",
+                            msgText = $"目标站台{tolococation}当前状态为占用，请稍后重试",
+                            WmsId = model.WmsId
                         };
-                        // nan_T 2026-10-30：写入 WMSTaskDis 临时表，供后续调度使用
-                        int reinsert = WcsSQLServer.ExecuteInsert("WMSTaskDis", wMSTaskDis);
-                        WriteLog($"数据库插入结果: {reinsert} 条记录受影响 , 容器号为：{wMSTaskDis.Palno}");
-                        return new WcsReturn { msgType = "S", msgText = "成功", WmsId = model.WmsId };
                     }
                 }
 
@@ -193,7 +183,9 @@ namespace WCS_Services
                     priority = int.TryParse(model.Num, out var priority) ? priority : 0
                 };
 
-                TaskReqsonModel trm = ToTesApiService.CreateMoveTask(tesModel, desext, taskExt); // 创建搬运任务接口
+                // nan_T 2026-12-15：不把 TES 创建失败同时写入自动重发队列，避免 WMS 重发 + 后台重发各建一条 TES 任务；
+                // 失败直接返回 F，由 WMS 按协议重试。
+                TaskReqsonModel trm = ToTesApiService.CreateMoveTask(tesModel, desext, taskExt, enqueueOnFailure: false); // 创建搬运任务接口
                 if (trm.returnUserMsg.Equals("成功"))
                 {
                     WriteLog("搬运任务创建成功，保存到数据库...");
@@ -208,7 +200,8 @@ namespace WCS_Services
                         CurrentPosition = fromlococation,
                         Statu = "待执行",
                         CreationTime = DateTimeHelper.CnNow,
-                        CompletionTime = DateTimeHelper.CnNow,
+                        // nan_T 2026-12-15：完成时间必须由 TES 完成回调写入，创建时保持 null
+                        CompletionTime = null,
                         TargetLocation = tolococation,
                         Podid = model.Palno,
                         WcsId = wcsId,

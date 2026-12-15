@@ -655,20 +655,28 @@ namespace WCS_Services
 
             if (lastHasPallet && !currentHasPallet)
             {
-                // 有 → 空：托盘已从接驳口被取走，检查是否有 FO 成功后的待释放登记
-                string wcsId = ForkliftService.TakePendingRelease(forkliftCode);
-                if (wcsId == null)
+                // 有 → 空：托盘已从接驳口被取走/送走，检查是否有待释放登记（出库 FO 或 AGV 入库 AgvUnload）
+                var pendingRelease = ForkliftService.TakePendingRelease(forkliftCode);
+                // 本托已离开接驳口，清掉对应的 AGV 入库登记，避免影响下一托匹配
+                ForkliftService.ClearInboundRelease(forkliftCode);
+                if (pendingRelease == null)
                 {
-                    // 无 FO 登记（例如 AGV 上料后经 TO 送入输送线），不释放出库口
+                    // 无登记（例如托盘由人工搬走），不释放接驳口
                     SaveLogText($"{_ConveSymbol}:出库口释放",
                         $"牙叉机{forkliftCode}托盘号由{lastPalno}变空，但无待释放登记，跳过");
                 }
                 else
                 {
-                    Stationstatus station = StationstatusCollection.DataList.FirstOrDefault(x =>
-                        string.Equals((x.StationCode ?? "").Trim(), forkliftCode, StringComparison.OrdinalIgnoreCase)
-                        || string.Equals((x.TesCheckName ?? "").Trim(), forkliftCode, StringComparison.OrdinalIgnoreCase));
-                    string outPort = (station?.WmsStationName ?? "").Trim();
+                    string wcsId = pendingRelease.Value.WcsId;
+                    // AGV 入库场景登记时已带入 AgvUnload 的 WMS 站点名，优先使用；出库场景按 stationstatus 反查
+                    string outPort = pendingRelease.Value.OutPort;
+                    if (string.IsNullOrEmpty(outPort))
+                    {
+                        Stationstatus station = StationstatusCollection.DataList.FirstOrDefault(x =>
+                            string.Equals((x.StationCode ?? "").Trim(), forkliftCode, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals((x.TesCheckName ?? "").Trim(), forkliftCode, StringComparison.OrdinalIgnoreCase));
+                        outPort = (station?.WmsStationName ?? "").Trim();
+                    }
 
                     if (string.IsNullOrEmpty(outPort))
                     {
@@ -709,10 +717,24 @@ namespace WCS_Services
             }
             else if (!lastHasPallet && currentHasPallet)
             {
-                // 接驳口已接下一位托盘：上一托尚未完成的释放事件作废
-                ForkliftService.ClearPendingRelease(forkliftCode);
-                SaveLogText($"{_ConveSymbol}:出库口释放",
-                    $"牙叉机{forkliftCode}重新有托盘号{currentPalno}，作废上一托未完成的出库口释放登记");
+                // nan_T 2026-12-15：AGV 入库时 AgvUnload 可能先于托盘落到牙叉机到达，
+                // 这种情况托盘号“空→有”不能作废释放登记，否则托盘被送走时就不会上报 PalnoRelease。
+                // 先按托盘号匹配 AgvUnload 登记：匹配则保留/重建待释放，等托盘离开再接驳口释放。
+                var inboundRelease = ForkliftService.MatchInboundRelease(forkliftCode, currentPalno);
+                if (inboundRelease != null)
+                {
+                    ForkliftService.SetPendingRelease(forkliftCode, inboundRelease.Value.WcsId, inboundRelease.Value.OutPort);
+                    SaveLogText($"{_ConveSymbol}:出库口释放",
+                        $"牙叉机{forkliftCode}托盘号由空变为{currentPalno}（AGV入库），保留接驳口释放登记，" +
+                        $"待托盘送走后上报: OutPort={inboundRelease.Value.OutPort}, WcsId={inboundRelease.Value.WcsId}");
+                }
+                else
+                {
+                    // 接驳口已接下一位托盘（非 AgvUnload 登记的托盘）：上一托尚未完成的释放事件作废
+                    ForkliftService.ClearPendingRelease(forkliftCode);
+                    SaveLogText($"{_ConveSymbol}:出库口释放",
+                        $"牙叉机{forkliftCode}重新有托盘号{currentPalno}，作废上一托未完成的出库口释放登记");
+                }
             }
 
             _lastForkliftPalno[forkliftCode] = currentPalno;

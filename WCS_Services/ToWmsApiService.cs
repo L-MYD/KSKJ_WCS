@@ -704,6 +704,16 @@ namespace WCS_Services
                     _ => null
                 };
 
+                // nan_T 2026-12-15：AGV 入库托盘离开接驳口（6001/6004）后需释放站点。
+                // 收到 AgvUnload 即登记，等 PLC 报牙叉机托盘号由有变空（托盘被 TO 送走）时调用 /api/WMS/PalnoRelease。
+                if (forkliftCode != null)
+                {
+                    ForkliftService.SetInboundRelease(forkliftCode, palno, stationCode, model.WcsId);
+                    ForkliftService.SetPendingRelease(forkliftCode, model.WcsId, stationCode);
+                    LogHelper.Api("agvUnload",
+                        $"AGV入库登记接驳口释放: 牙叉机={forkliftCode}, 站点={stationCode}, 托盘号={palno}, WcsId={model.WcsId}");
+                }
+
                 if (toTarget != null)
                 {
                     ConveSendMessCollection.Add(new ConveSendMess

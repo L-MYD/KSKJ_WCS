@@ -106,25 +106,29 @@ namespace WCS_Services
         }
 
         /// <summary>
-        /// nan_T 2026-12-15：出库口释放待上报登记（牙叉机编号 → WCS 流水号）。
-        /// 整托出库 FO 回报成功后登记；PLC 报牙叉机托盘号由有变空（托盘被取走）时取出并调用 PalnoRelease，
+        /// nan_T 2026-12-15：接驳口释放待上报登记（牙叉机编号 → 出库口 + WCS 流水号）。
+        /// 整托出库 FO 完成、或 AGV 入库收到 AgvUnload 时登记；
+        /// PLC 报牙叉机托盘号由有变空（托盘被 AGV 取走 / 被 TO 送走）时取出并调用 PalnoRelease，
         /// 取出即删除，保证同一次取离事件只上报一次。
         /// </summary>
-        private static readonly ConcurrentDictionary<string, string> PendingReleases =
-            new ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private static readonly ConcurrentDictionary<string, (string OutPort, string WcsId)> PendingReleases =
+            new ConcurrentDictionary<string, (string OutPort, string WcsId)>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>登记出库口待释放（同一牙叉机只保留最新一条）。</summary>
-        public static void SetPendingRelease(string forkliftCode, string wcsId)
+        /// <summary>
+        /// 登记接驳口待释放（同一牙叉机只保留最新一条）。
+        /// outPort 为空时由 PLC 采集循环按 stationstatus 反查牙叉机对应的 WMS 站点名。
+        /// </summary>
+        public static void SetPendingRelease(string forkliftCode, string wcsId, string outPort = null)
         {
             if (string.IsNullOrWhiteSpace(forkliftCode)) return;
-            PendingReleases[forkliftCode.Trim()] = wcsId ?? "";
+            PendingReleases[forkliftCode.Trim()] = ((outPort ?? "").Trim(), wcsId ?? "");
         }
 
         /// <summary>取出并移除指定牙叉机的待释放登记；无登记返回 null。</summary>
-        public static string TakePendingRelease(string forkliftCode)
+        public static (string OutPort, string WcsId)? TakePendingRelease(string forkliftCode)
         {
             if (string.IsNullOrWhiteSpace(forkliftCode)) return null;
-            return PendingReleases.TryRemove(forkliftCode.Trim(), out string wcsId) ? wcsId : null;
+            return PendingReleases.TryRemove(forkliftCode.Trim(), out var release) ? release : null;
         }
 
         /// <summary>
@@ -135,6 +139,42 @@ namespace WCS_Services
         {
             if (string.IsNullOrWhiteSpace(forkliftCode)) return;
             PendingReleases.TryRemove(forkliftCode.Trim(), out _);
+        }
+
+        /// <summary>
+        /// nan_T 2026-12-15：AGV 入库待释放登记（牙叉机编号 → 托盘号 + 出库口 + WCS 流水号）。
+        /// 收到 WMS 的 AgvUnload（AGV 已把托盘卸到 6001/6004）时登记；
+        /// 托盘经 TO 指令送出接驳口（牙叉机托盘号由有变空）后调用 /api/WMS/PalnoRelease 释放站点。
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, (string Palno, string OutPort, string WcsId)> InboundReleases =
+            new ConcurrentDictionary<string, (string Palno, string OutPort, string WcsId)>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>登记 AGV 入库托盘，等该托盘离开接驳口后释放站点。</summary>
+        public static void SetInboundRelease(string forkliftCode, string palno, string outPort, string wcsId)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return;
+            InboundReleases[forkliftCode.Trim()] = ((palno ?? "").Trim(), (outPort ?? "").Trim(), wcsId ?? "");
+        }
+
+        /// <summary>
+        /// 托盘到位时按托盘号匹配 AGV 入库登记：匹配则取出并返回出库口/WCS 流水号，否则返回 null（保留登记）。
+        /// </summary>
+        public static (string OutPort, string WcsId)? MatchInboundRelease(string forkliftCode, string palno)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return null;
+            string code = forkliftCode.Trim();
+            if (!InboundReleases.TryGetValue(code, out var release)) return null;
+            if (!string.Equals(release.Palno, (palno ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) return null;
+
+            InboundReleases.TryRemove(code, out _);
+            return (release.OutPort, release.WcsId);
+        }
+
+        /// <summary>清掉指定牙叉机的 AGV 入库登记。</summary>
+        public static void ClearInboundRelease(string forkliftCode)
+        {
+            if (string.IsNullOrWhiteSpace(forkliftCode)) return;
+            InboundReleases.TryRemove(forkliftCode.Trim(), out _);
         }
 
         /// <summary>接驳口 → 已卸货托盘号（AGV 卸货完成时由 WMS 上报）。</summary>

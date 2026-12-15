@@ -597,33 +597,6 @@ namespace WCS_Services
                         ? TaskDbContext.UpdateSortingTaskState(tcm) : TaskDbContext.UpdateStatusAsync(tcm);
                     WriteLog($"数据库更新结果: {reupdate} 条记录受影响");
 
-                    // nan_T 2026-12-15：整托出库 FO 回报成功后登记出库口释放，
-                    // 等 PLC 报牙叉机托盘号由有变空（托盘被 AGV 取走）时调用 /api/WMS/PalnoRelease。
-                    if (taskmodel.Statu == "FO")
-                    {
-                        string releaseForklift = ForkliftService.GetForkliftByStation(trw.TargetLocation);
-                        if (releaseForklift != null)
-                        {
-                            string? livePalno = PLCService.ForkliftSnapshots.TryGetValue(releaseForklift, out var liveState)
-                                ? (liveState?.Palno ?? "").Trim()
-                                : null;
-
-                            // 快照尚未建立时先登记；已有快照时必须与本次任务托盘号一致，
-                            // 避免 FO 重复回调时把接驳口上的下一托误登记成待释放。
-                            if (livePalno == null
-                                || string.Equals(livePalno, (trw.Podid ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
-                            {
-                                ForkliftService.SetPendingRelease(releaseForklift, trw.WcsId);
-                                WriteLog($"FO回报成功，登记出库口释放: 牙叉机={releaseForklift}, WcsId={trw.WcsId}, " +
-                                         $"当前托盘={(string.IsNullOrEmpty(livePalno) ? "未知" : livePalno)}");
-                            }
-                            else
-                            {
-                                WriteLog($"FO回报成功，但牙叉机{releaseForklift}当前托盘{livePalno}与任务托盘{trw.Podid}不一致，不登记出库口释放", true);
-                            }
-                        }
-                    }
-
                     // nan_T 2026-12-14：按现场要求，给 PLC 的指令只保留 AgvUnload 下发的 TO；
                     // 任务完成后原有的 TT（空托盘回垛）、OM（清位）指令不再生成，原有逻辑整体停用。
                     WriteLog("=== 处理成功完成 ===");
@@ -633,6 +606,39 @@ namespace WCS_Services
                 // 放在 WMS 对 FO 的回执判断之外：托盘已实际到位，即使 FO 回执失败或超时也必须通知 WMS。
                 if (taskmodel.Statu == "FO")
                 {
+                    // nan_T 2026-12-15：出库口释放登记同样放在 FO 回执判断之外。
+                    // 原实现只在 WMS 回执 msgType=S 时登记，一旦回执失败/超时就会出现
+                    // “YC 已上报、AGV 取货后却没有 PostPalnoRelease”的情况（现场 B0017 即此现象），
+                    // 出库口因此一直被占用。这里与 YC 保持一致：托盘实际到位即登记，等 PLC 报
+                    // 牙叉机托盘号由有变空（托盘被 AGV 取走）时再调用 /api/WMS/PalnoRelease。
+                    string releaseForklift = ForkliftService.GetForkliftByStation(trw.TargetLocation);
+                    if (releaseForklift != null)
+                    {
+                        string? livePalno = PLCService.ForkliftSnapshots.TryGetValue(releaseForklift, out var liveState)
+                            ? (liveState?.Palno ?? "").Trim()
+                            : null;
+
+                        // 快照尚未建立、或 PLC 未回写牙叉机托盘码时按“未知”处理；
+                        // 已有托盘码时必须与本次任务托盘号一致，避免 FO 重复回调时把接驳口上的下一托误登记成待释放。
+                        if (string.IsNullOrEmpty(livePalno)
+                            || string.Equals(livePalno, (trw.Podid ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+                        {
+                            ForkliftService.SetPendingRelease(releaseForklift, trw.WcsId);
+                            WriteLog($"FO完成，登记出库口释放: 牙叉机={releaseForklift}, WcsId={trw.WcsId}, " +
+                                     $"当前托盘={(string.IsNullOrEmpty(livePalno) ? "未知" : livePalno)}");
+                        }
+                        else
+                        {
+                            WriteLog($"FO完成，但牙叉机{releaseForklift}当前托盘{livePalno}与任务托盘{trw.Podid}不一致，不登记出库口释放", true);
+                        }
+                    }
+                    else
+                    {
+                        // nan_T 2026-12-15：站点未映射到牙叉机时明确留痕，便于现场区分“人工取货口”与“stationstatus 映射缺失”
+                        WriteLog($"FO完成，但站点{trw.TargetLocation}未映射到牙叉机6001/6004，不登记出库口释放" +
+                                 $"（如该站点为AGV接驳口，请在stationstatus中配置 站点→牙叉机 映射）", true);
+                    }
+
                     await ReportPalletArrive(trw, taskmodel);
                 }
             }

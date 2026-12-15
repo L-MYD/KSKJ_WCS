@@ -322,6 +322,8 @@ namespace WCS_Services
         /// <summary>
         /// 解析 S7 String：首字节为最大长度，次字节为实际长度，字符从 +2 开始。
         /// 长度异常时按定长字符兜底，避免个别 PLC 版本未写长度头导致读取为空。
+        /// nan_T 2026-12-15：现场 PLC 用 '*' 填充 String[30]（如 *************************B0017），
+        /// 这里统一去掉填充符，否则托盘号会与 WMS/TES 下发的 B0017 比对不一致。
         /// </summary>
         private static string ReadS7String(byte[] buffer, int offset)
         {
@@ -336,7 +338,7 @@ namespace WCS_Services
 
             int safeLength = Math.Min(length, buffer.Length - offset - 2);
             string value = Encoding.ASCII.GetString(buffer, offset + 2, safeLength);
-            return value.Trim('\0', ' ').Trim();
+            return value.Trim('\0', ' ', '*', '\t').Trim();
         }
     }
 }

@@ -1826,7 +1826,7 @@ namespace WCS_Services
                 {
                     stationCode = model.stationCode,
                     status = model.status,
-                    ignoreChangeFlowCmd = 1
+                    ignoreChangeFlowCmd = model.ignoreChangeFlowCmd,
                 };
 
                 string requestJson = JsonConvert.SerializeObject(taskmodel);

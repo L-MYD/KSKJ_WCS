@@ -25,6 +25,9 @@ namespace WCS_IServices
         /// <summary>WMS-TES 货位映射分页查询</summary>
         Task<object> GetStorageLocationsAsync(WCS_Models.WCSModel.MonitorLogQuery query);
 
+        /// <summary>拣选待下发任务分页查询（sorting_pending_task）</summary>
+        Task<object> GetSortingPendingTasksAsync(WCS_Models.WCSModel.MonitorLogQuery query);
+
         /// <summary>按日志类型分页查询 logs 表</summary>
         Task<object> GetLogsAsync(string logType, WCS_Models.WCSModel.MonitorLogQuery query);
 

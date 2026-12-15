@@ -119,6 +119,14 @@ namespace WCS_Api.Controllers
             return Ok(await _monitorDataService.GetStorageLocationsAsync(query));
         }
 
+        /// <summary>nan_T 2026-12-15：拣选待下发任务分页查询（sorting_pending_task）</summary>
+        [HttpGet("sorting-pending")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetSortingPendingTasks([FromQuery] MonitorLogQuery query)
+        {
+            return Ok(await _monitorDataService.GetSortingPendingTasksAsync(query));
+        }
+
         /// <summary>系统日志</summary>
         [HttpGet("system/log")]
         [AllowAnonymous]

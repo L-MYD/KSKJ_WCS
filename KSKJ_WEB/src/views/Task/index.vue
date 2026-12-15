@@ -28,6 +28,10 @@
         <el-tab-pane label="WMS上报记录" name="wmsReport">
           <router-view v-if="activeTab === 'wmsReport'" />
         </el-tab-pane>
+        <!-- nan_T 2026-12-15：拣选待下发任务监控（sorting_pending_task） -->
+        <el-tab-pane label="拣选待下发" name="sortingPending">
+          <router-view v-if="activeTab === 'sortingPending'" />
+        </el-tab-pane>
         <!-- NAN_T 2026-10-14: 紧急任务 tab（紧急出库/紧急入库/紧急补空托盘垛，均不上报WMS） -->
         <el-tab-pane label="紧急任务" name="emergency">
           <router-view v-if="activeTab === 'emergency'" />
@@ -56,6 +60,9 @@ const setActiveTabFromRoute = () => {
     activeTab.value = 'history'
   } else if (path.includes('/task/wmsReport')) {
     activeTab.value = 'wmsReport'
+  } else if (path.includes('/task/sortingPending')) {
+    // nan_T 2026-12-15: 拣选待下发任务监控
+    activeTab.value = 'sortingPending'
   } else if (path.includes('/task/emergency')) {
     // NAN_T 2026-10-14: 紧急任务 tab
     activeTab.value = 'emergency'

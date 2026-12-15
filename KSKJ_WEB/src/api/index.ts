@@ -139,6 +139,12 @@ export const storagelocationApi = {
     })
 }
 
+// ==================== 拣选待下发任务 ====================
+export const sortingPendingApi = {
+  // nan_T 2026-12-15：sorting_pending_task 表，TES 拣选口占满时排队等待补发的任务
+  getList: (params?: any): Promise<any> => api.get('/Data/sorting-pending', { params }).then(res => wrapPage(res.data))
+}
+
 // ==================== 任务管理 ====================
 export const taskApi = {
   getList: (params?: any): Promise<any> => api.get('/Data/task', { params }).then(res => wrapPage(res.data)),

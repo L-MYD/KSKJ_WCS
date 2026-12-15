@@ -305,6 +305,13 @@ const fullMenuConfig: MenuItem[] = [
         title: 'WMS上报记录',
         icon: Document,
         roles: [0, 1, 2]
+      },
+      {
+        // nan_T 2026-12-15：拣选待下发任务（sorting_pending_task）
+        index: '/task/sortingPending',
+        title: '拣选待下发',
+        icon: Operation,
+        roles: [0, 1, 2]
       }
       // nan_T 2026-12-14：宁波项目无紧急任务下发接口，紧急任务入口已移除
     ]

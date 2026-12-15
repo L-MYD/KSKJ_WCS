@@ -213,6 +213,40 @@ namespace WCS_Services
             return new QueryModel<Storagelocation> { list = list, total = total, page = query.page, pageSize = query.pageSize };
         }
 
+        /// <summary>
+        /// nan_T 2026-12-15：拣选待下发任务监控。
+        /// TES 侧只有 4 个拣选口 + 2 个等待位（最多 6 个并发），超出的拣选任务暂存 sorting_pending_task，
+        /// 这里按入队时间升序（FIFO，即实际补发顺序）返回，便于现场确认排队情况。
+        /// </summary>
+        public async Task<object> GetSortingPendingTasksAsync(MonitorLogQuery query)
+        {
+            if (query.page < 1) query.page = 1;
+            if (query.pageSize < 1) query.pageSize = 20;
+            if (query.pageSize > 500) query.pageSize = 500;
+            using var context = _contextFactory.CreateContext(WriteRoRead.Read);
+            var source = context.SortingPendingTasks.AsNoTracking().AsQueryable();
+
+            if (!string.IsNullOrWhiteSpace(query.keyword))
+            {
+                string keyword = query.keyword.Trim();
+                source = source.Where(s =>
+                    (s.WmsId ?? "").Contains(keyword) ||
+                    (s.Palno ?? "").Contains(keyword) ||
+                    (s.FromLocation ?? "").Contains(keyword) ||
+                    (s.ToLocation ?? "").Contains(keyword));
+            }
+
+            int total = await source.CountAsync();
+            var list = await source
+                .OrderBy(s => s.CreationTime)
+                .ThenBy(s => s.Id)
+                .Skip((query.page - 1) * query.pageSize)
+                .Take(query.pageSize)
+                .ToListAsync();
+
+            return new QueryModel<SortingPendingTask> { list = list, total = total, page = query.page, pageSize = query.pageSize };
+        }
+
         // ==================== 日志 ====================
         public async Task<object> GetLogsAsync(string logType, MonitorLogQuery query)
         {

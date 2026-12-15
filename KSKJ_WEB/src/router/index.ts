@@ -78,6 +78,13 @@ const routes: RouteRecordRaw[] = [
             name: 'TaskWmsReport',
             component: () => import('@/views/Task/components/WmsReport.vue'),
             meta: { title: 'WMS上报记录' }
+          },
+          {
+            // nan_T 2026-12-15：拣选待下发任务（sorting_pending_task）
+            path: 'sortingPending',
+            name: 'TaskSortingPending',
+            component: () => import('@/views/Task/components/SortingPending.vue'),
+            meta: { title: '拣选待下发' }
           }
         ]
       },

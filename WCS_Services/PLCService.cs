@@ -299,9 +299,10 @@ namespace WCS_Services
                 {
                     await toTesApiService.PostDeviceStatu(model);
                 }
-                catch (Exception ex)
+                catch
                 {
-                    SaveErrToText("设备状态上报", ex.Message);
+                    // nan_T 2026-12-16：按现场要求 DeviceStatu 接口不记录任何日志（WMS 侧尚未迁移），
+                    // 异常静默忽略，避免每 5 分钟刷一条错误日志。
                 }
             });
         }

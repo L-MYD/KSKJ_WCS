@@ -81,10 +81,11 @@
         style="width: 100%"
       >
            <el-table-column prop="id" label="日志ID" width="150" />
-        <el-table-column prop="logtype" label="日志类型" width="150" />
-        <el-table-column prop="usertype" label="使用者类型:" width="100">
+        <!-- nan_T 2026-12-16：后端统一返回 camelCase，列属性由 logtype/usertype/... 改为 logType/userType/...，否则列全空 -->
+        <el-table-column prop="logType" label="日志类型" width="150" />
+        <el-table-column prop="userType" label="使用者类型:" width="100">
           <template #default="{ row }">
-            <el-tag>{{ getTypeText(row.usertype) }}</el-tag>
+            <el-tag>{{ getTypeText(row.userType) }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="level" label="级别" width="100">
@@ -105,9 +106,9 @@
         <el-table-column prop="module" label="模块名称" min-width="200" show-overflow-tooltip />
         <el-table-column prop="operation" label="操作描述" min-width="200" show-overflow-tooltip />
         <el-table-column prop="details" label="详细内容" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="userid" label="操作人员ID" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="ipaddress" label="IP地址" min-width="200" show-overflow-tooltip />
-        <el-table-column prop="createtime" label="创建时间" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="userId" label="操作人员ID" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="ipAddress" label="IP地址" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="createTime" label="创建时间" min-width="200" show-overflow-tooltip />
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
             <el-button 
@@ -245,6 +246,7 @@ const getTypeText = (type: string) => {
 const getLevelText = (level: string) => {
   const map: Record<string, string> = {
     DEBUG: '调试', INFO: '信息', WARN: '警告', ERROR: '错误', FATAL: '严重',
+    Info: '信息', Warn: '警告', Error: '错误', Fatal: '严重',
     info: '信息', warning: '警告', error: '错误', critical: '严重'
   }
   return map[level] || level
@@ -253,6 +255,7 @@ const getLevelText = (level: string) => {
 const getLevelType = (level: string) => {
   const map: Record<string, string> = {
     DEBUG: 'info', INFO: 'info', WARN: 'warning', ERROR: 'danger', FATAL: 'danger',
+    Info: 'info', Warn: 'warning', Error: 'danger', Fatal: 'danger',
     info: 'info', warning: 'warning', error: 'danger', critical: 'danger'
   }
   return map[level] || 'info'

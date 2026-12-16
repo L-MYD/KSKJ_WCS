@@ -2406,7 +2406,8 @@ namespace WCS_Services
         /// </summary>
         public async Task<WmsSimpleReturn> PostDeviceStatu(DeviceStatuModel model)
         {
-            return await PostWmsSimple("api/WMS/DeviceStatu", model, "PostDeviceStatu", "设备状态上报");
+            // nan_T 2026-12-16：设备状态上报按现场要求不记录日志（WMS 侧接口尚未迁移，避免高频刷日志）
+            return await PostWmsSimple("api/WMS/DeviceStatu", model, "PostDeviceStatu", "设备状态上报", writeLog: false);
         }
 
         /// <summary>
@@ -2501,8 +2502,10 @@ namespace WCS_Services
         /// <summary>
         /// nan_T 2026-10-30：WMS 简单返回（msgType/msgText/WcsId）接口的通用 POST 实现，
         /// 复用既有 3 次重试、请求/响应落 logs 表、日志落库的方式。
+        /// nan_T 2026-12-16：新增 writeLog 开关。DeviceStatu 这类高频/轮询类接口传 false，
+        /// 不写 logs 表、不写 txt、不输出控制台，避免刷日志。
         /// </summary>
-        private async Task<WmsSimpleReturn> PostWmsSimple(string path, object model, string operation, string message)
+        private async Task<WmsSimpleReturn> PostWmsSimple(string path, object model, string operation, string message, bool writeLog = true)
         {
             string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Logs");
             if (!Directory.Exists(logPath))
@@ -2512,6 +2515,8 @@ namespace WCS_Services
 
             void WriteLog(string text, bool isError = false)
             {
+                // nan_T 2026-12-16：调用方显式关闭日志时不落任何日志与文件
+                if (!writeLog) return;
                 try
                 {
                     string logFilePath = Path.Combine(logPath, operation + "_log.txt");
@@ -2530,20 +2535,23 @@ namespace WCS_Services
             {
                 string configError = WmsBaseUrlError();
                 WriteLog(configError, true);
-                LogsDbContext.Insert(new LogModel
+                if (writeLog)
                 {
-                    UserType = "http",
-                    LogType = "Business Error",
-                    Level = "Error",
-                    Message = $"WMS接口地址未配置，无法调用 - {message}",
-                    Module = "ToTesApiService",
-                    Operation = operation,
-                    Details = configError,
-                    UserId = "System",
-                    IpAddress = "System",
-                    CreateTime = DateTimeHelper.CnNow,
-                    IsArchived = "False"
-                });
+                    LogsDbContext.Insert(new LogModel
+                    {
+                        UserType = "http",
+                        LogType = "Business Error",
+                        Level = "Error",
+                        Message = $"WMS接口地址未配置，无法调用 - {message}",
+                        Module = "ToTesApiService",
+                        Operation = operation,
+                        Details = configError,
+                        UserId = "System",
+                        IpAddress = "System",
+                        CreateTime = DateTimeHelper.CnNow,
+                        IsArchived = "False"
+                    });
+                }
                 return new WmsSimpleReturn { msgType = "F", msgText = configError };
             }
 
@@ -2557,21 +2565,24 @@ namespace WCS_Services
             {
                 try
                 {
-                    var httpRequestLog = new LogModel
+                    if (writeLog)
                     {
-                        UserType = "http",
-                        LogType = retryCount == 0 ? "HTTP Request" : $"HTTP Request Retry {retryCount}",
-                        Level = "Info",
-                        Message = retryCount == 0 ? $"调用WMS API - {message}" : $"重试调用WMS API - {message} (第{retryCount}次)",
-                        Module = "ToTesApiService",
-                        Operation = operation,
-                        Details = $"请求路径: {serviceAddress}\n完整请求参数JSON:\n{strJson}",
-                        UserId = "System",
-                        IpAddress = "System",
-                        CreateTime = DateTimeHelper.CnNow,
-                        IsArchived = "False"
-                    };
-                    LogsDbContext.Insert(httpRequestLog);
+                        var httpRequestLog = new LogModel
+                        {
+                            UserType = "http",
+                            LogType = retryCount == 0 ? "HTTP Request" : $"HTTP Request Retry {retryCount}",
+                            Level = "Info",
+                            Message = retryCount == 0 ? $"调用WMS API - {message}" : $"重试调用WMS API - {message} (第{retryCount}次)",
+                            Module = "ToTesApiService",
+                            Operation = operation,
+                            Details = $"请求路径: {serviceAddress}\n完整请求参数JSON:\n{strJson}",
+                            UserId = "System",
+                            IpAddress = "System",
+                            CreateTime = DateTimeHelper.CnNow,
+                            IsArchived = "False"
+                        };
+                        LogsDbContext.Insert(httpRequestLog);
+                    }
 
                     HttpWebRequest request = (HttpWebRequest)WebRequest.Create(serviceAddress);
                     request.Method = "POST";
@@ -2603,23 +2614,43 @@ namespace WCS_Services
                                 string retString = reader.ReadToEnd();
                                 WriteLog($"响应内容: {retString}");
 
-                                var httpResponseLog = new LogModel
+                                if (writeLog)
                                 {
-                                    UserType = "http",
-                                    LogType = "HTTP Response",
-                                    Level = "Info",
-                                    Message = $"WMS API响应 - {message}",
-                                    Module = "ToTesApiService",
-                                    Operation = operation,
-                                    Details = $"响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
-                                    UserId = "System",
-                                    IpAddress = "System",
-                                    CreateTime = DateTimeHelper.CnNow,
-                                    IsArchived = "False"
-                                };
-                                LogsDbContext.Insert(httpResponseLog);
+                                    var httpResponseLog = new LogModel
+                                    {
+                                        UserType = "http",
+                                        LogType = "HTTP Response",
+                                        Level = "Info",
+                                        Message = $"WMS API响应 - {message}",
+                                        Module = "ToTesApiService",
+                                        Operation = operation,
+                                        Details = $"响应状态码: {(int)response.StatusCode}\n完整响应内容JSON:\n{retString}",
+                                        UserId = "System",
+                                        IpAddress = "System",
+                                        CreateTime = DateTimeHelper.CnNow,
+                                        IsArchived = "False"
+                                    };
+                                    LogsDbContext.Insert(httpResponseLog);
+                                }
 
-                                return JObject.Parse(retString).ToObject<WmsSimpleReturn>();
+                                // nan_T 2026-12-16：WMS 部分接口（如 DeviceStatu）尚未迁移时返回的是 JSON 字符串
+                                // （例如 "接口尚未迁移: DeviceStatu"），直接 JObject.Parse 会抛
+                                // “Current JsonReader item is not an object”，这里按纯字符串容错处理。
+                                string trimmed = (retString ?? "").Trim();
+                                if (trimmed.StartsWith("{"))
+                                {
+                                    return JObject.Parse(trimmed).ToObject<WmsSimpleReturn>();
+                                }
+
+                                string plain = trimmed.Trim('"').Trim();
+                                bool plainSuccess = plain.IndexOf("succ", StringComparison.OrdinalIgnoreCase) >= 0
+                                    || plain.IndexOf("成功", StringComparison.Ordinal) >= 0
+                                    || string.Equals(plain, "ok", StringComparison.OrdinalIgnoreCase);
+                                return new WmsSimpleReturn
+                                {
+                                    msgType = plainSuccess ? "S" : "F",
+                                    msgText = plain
+                                };
                             }
                         }
                         else

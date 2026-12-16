@@ -210,8 +210,8 @@ namespace WCS_Api.Controllers
         /// 返回每个站点的 TES 站点编码、WMS 站点名称、TES 出库口/入库检查点及当前状态（入库/出库/空闲/预占/占用）。
         /// </summary>
         /// <param name="model">站点编码集合（可空）</param>
+        // nan_T 2026-12-16：WMS 会持续轮询该接口查询站点流向，不再记录请求/应答日志，避免刷爆 logs 表
         [HttpPost("GetStationFlow")]
-        [InterfaceMessageLog("WMS", "model")]
         public IActionResult GetStationFlow([FromBody] StationFlowQueryModel model)
         {
             try

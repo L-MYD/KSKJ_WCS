@@ -58,6 +58,9 @@ const setActiveTabFromRoute = () => {
     activeTab.value = 'tesorrcs'
   } else if (path.includes('/log/api')) {
     activeTab.value = 'api'
+  } else if (path.includes('/log/plc')) {
+    // nan_T 2026-12-16：PLC 日志 tab 的路由识别，之前缺失导致刷新后回落到系统日志
+    activeTab.value = 'plc'
   }
 }
 

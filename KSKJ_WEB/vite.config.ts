@@ -55,7 +55,7 @@ export default defineConfig(({ mode }) => {
             // 开发环境代理到 KSKJ_WCS 后端，避免 Cookie/CORS 跨域问题
             // 默认指向正式部署地址，可用环境变量 VITE_API_TARGET 覆盖（如本地联调 http://localhost:5080）
             '/api': {
-              target: process.env.VITE_API_TARGET || 'http://192.168.4.93:5080',
+              target: process.env.VITE_API_TARGET || 'http://192.168.4.86:5080',
               changeOrigin: true
             }
           }

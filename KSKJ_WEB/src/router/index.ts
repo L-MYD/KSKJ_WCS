@@ -136,6 +136,19 @@ const routes: RouteRecordRaw[] = [
             name: 'API',
             component: () => import('@/views/Fault/WCSAPIindex.vue'),
             meta: { title: 'WCS-API日志管理' }
+          },
+          {
+            // nan_T 2026-12-16：补齐 TES/RCS 与 PLC 两个日志页面的路由（tab 已存在但路由缺失，点击后空白）
+            path: 'tesorrcs',
+            name: 'TESorRCS',
+            component: () => import('@/views/Fault/TESorRCSindex.vue'),
+            meta: { title: 'TES/RCS日志管理' }
+          },
+          {
+            path: 'plc',
+            name: 'PLCLog',
+            component: () => import('@/views/Fault/PLCindex.vue'),
+            meta: { title: 'PLC日志管理' }
           }
         ]
       }

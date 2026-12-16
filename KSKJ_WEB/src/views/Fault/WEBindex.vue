@@ -320,6 +320,7 @@ const getUserTypeText = (type: string) => {
 const getLevelText = (level: string) => {
   const map: Record<string, string> = {
     DEBUG: '调试', INFO: '信息', WARN: '警告', ERROR: '错误', FATAL: '严重',
+    Info: '信息', Warn: '警告', Error: '错误', Fatal: '严重',
     info: '信息', warning: '警告', error: '错误', critical: '严重'
   }
   return map[level] || level
@@ -328,6 +329,7 @@ const getLevelText = (level: string) => {
 const getLevelType = (level: string) => {
   const map: Record<string, string> = {
     DEBUG: 'info', INFO: 'info', WARN: 'warning', ERROR: 'danger', FATAL: 'danger',
+    Info: 'info', Warn: 'warning', Error: 'danger', Fatal: 'danger',
     info: 'info', warning: 'warning', error: 'danger', critical: 'danger'
   }
   return map[level] || 'info'

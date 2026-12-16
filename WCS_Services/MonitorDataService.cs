@@ -254,20 +254,40 @@ namespace WCS_Services
             using var context = _contextFactory.CreateContext(WriteRoRead.Read);
             var source = context.Logs.AsNoTracking().AsQueryable();
 
-            // TES/RCS 合并查询
-            if (logType == "TES/RCS")
+            // nan_T 2026-12-16：按页面的日志分类归集 logs 表实际写入的类型。
+            // 早期实现只按 LogType 中文值过滤，而 WMS/TES 接口报文日志实际写成
+            // HTTP Request / HTTP Response / HTTP Error / Business Success 等英文类型
+            // （Module 区分来源），导致 TES/RCS、WCS-API 页面查不到报文日志。
+            switch (logType)
             {
-                source = source.Where(l => l.LogType == "TES日志" || l.LogType == "RCS日志");
-            }
-            else if (!string.IsNullOrEmpty(logType))
-            {
-                source = source.Where(l => l.LogType == logType);
+                case "TES/RCS":
+                    source = source.Where(l =>
+                        l.LogType == "TES日志" || l.LogType == "RCS日志"
+                        || l.Module == "ToTesApiService" || l.Module == "TESApi" || l.Module == "TES回调");
+                    break;
+                case "接口日志":
+                    source = source.Where(l =>
+                        l.LogType == "接口日志"
+                        || l.Module == "ToWmsApiService" || l.Module == "WMSApi");
+                    break;
+                case "系统日志":
+                    source = source.Where(l =>
+                        l.LogType == "系统日志" || l.LogType == "Database Info" || l.LogType == "Database Error"
+                        || l.LogType == "Error" || l.LogType == "Add Method Error");
+                    break;
+                default:
+                    if (!string.IsNullOrEmpty(logType))
+                    {
+                        source = source.Where(l => l.LogType == logType);
+                    }
+                    break;
             }
 
             if (!string.IsNullOrWhiteSpace(query.level))
             {
-                string level = query.level.Trim();
-                source = source.Where(l => l.Level == level);
+                // nan_T 2026-12-16：库里级别存在 Info/INFO、Error/ERROR 混写，统一忽略大小写比较，避免筛选不到数据
+                string level = query.level.Trim().ToLower();
+                source = source.Where(l => (l.Level ?? "").ToLower() == level);
             }
             if (!string.IsNullOrWhiteSpace(query.userId))
             {

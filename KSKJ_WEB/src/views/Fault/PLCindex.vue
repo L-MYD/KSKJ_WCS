@@ -380,9 +380,11 @@ const getTypeText = (type: string) => {
 }
 
 // nan_T 2026-09-23: 级别键对齐后端 AddWebLog 实际写入大写值，兼容旧小写数据
+// nan_T 2026-12-16: 后端接口日志/PLC 日志实际写 Info/Error（首字母大写），补上对应键值
 const getLevelText = (level: string) => {
   const map: Record<string, string> = {
     DEBUG: '调试', INFO: '信息', WARN: '警告', ERROR: '错误', FATAL: '严重',
+    Info: '信息', Warn: '警告', Error: '错误', Fatal: '严重',
     info: '信息', warning: '警告', error: '错误', critical: '严重'
   }
   return map[level] || level
@@ -391,6 +393,7 @@ const getLevelText = (level: string) => {
 const getLevelType = (level: string) => {
   const map: Record<string, string> = {
     DEBUG: 'info', INFO: 'info', WARN: 'warning', ERROR: 'danger', FATAL: 'danger',
+    Info: 'info', Warn: 'warning', Error: 'danger', Fatal: 'danger',
     info: 'info', warning: 'warning', error: 'danger', critical: 'danger'
   }
   return map[level] || 'info'
@@ -587,7 +590,7 @@ const loadData = async () => {
       level: searchForm.level,
       containerNo: searchForm.containerNo // 添加容器号参数
     }
-    const response = await faultApi.gethtplclogList(params)
+    const response = await faultApi.getplclogList(params)
     faultList.value = response.data.list
     pagination.total = response.data.total
     

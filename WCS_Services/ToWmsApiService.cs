@@ -444,21 +444,7 @@ namespace WCS_Services
                     };
                 }).ToList();
 
-                LogsDbContext.Insert(new LogModel
-                {
-                    UserType = "api",
-                    LogType = "Business Success",
-                    Level = "Info",
-                    Message = "WMS查询站点流向成功",
-                    Module = "ToWmsApiService",
-                    Operation = "getStationFlow",
-                    Details = $"查询条件: {(queryCodes != null && queryCodes.Count > 0 ? string.Join(",", queryCodes) : "全部")}, 返回条数: {data.Count}",
-                    UserId = "System",
-                    IpAddress = "System",
-                    CreateTime = DateTimeHelper.CnNow,
-                    IsArchived = "False"
-                });
-
+                // nan_T 2026-12-16：WMS 会持续轮询查询站点流向，成功日志不再落库，避免日志表被刷满。
                 return new StationFlowReturn
                 {
                     msgType = "S",

@@ -60,7 +60,7 @@ namespace WCS_Services
             // 每次从 OUT04 开始查找空闲站点，回库释放后即可重新获得优先权。
             for (int index = 0; index < candidates.Length; index++)
             {
-                if (candidates[index].status.IsEmergencyOutbound || !IsFree(candidates[index].status.Status)) continue;
+                if (candidates[index].status.IsEmergencyOutbound == true || !IsFree(candidates[index].status.Status)) continue;
                 nextStation = (index + 1) % candidates.Length;
                 return candidates[index].mapping;
             }
@@ -69,7 +69,7 @@ namespace WCS_Services
             for (int offset = 0; offset < candidates.Length; offset++)
             {
                 int index = (nextStation + offset) % candidates.Length;
-                if (candidates[index].status.IsEmergencyOutbound) continue;
+                if (candidates[index].status.IsEmergencyOutbound == true) continue;
                 if (candidates[index].status.Status != "占用" && candidates[index].status.Status != "预占") continue;
                 nextStation = (index + 1) % candidates.Length;
                 return candidates[index].mapping;

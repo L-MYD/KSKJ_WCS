@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <NoWarn>$(NoWarn);CS8632;SYSLIB0014</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Http.Abstractions" Version="2.3.9" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WCS_IServices\WCS_IServices.csproj" />
+    <ProjectReference Include="..\WCS_Common\WCS_Common.csproj" />
+    <ProjectReference Include="..\WCS_Helper\WCS_Helper.csproj" />
+    <ProjectReference Include="..\WCS_Model\WCS_Model.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 现场 PLC 通讯库（S7 协议），随业务项目一起分发 -->
+    <Reference Include="PLCFunc">
+      <HintPath>PLCFunc.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+</Project>

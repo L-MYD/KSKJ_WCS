@@ -12,6 +12,8 @@ using WCS_Helper;
 using WCS_Models.WMSModel;
 using System.Reflection.Metadata;
 using WCS_Api.Filters;
+using WCS_Api.Services;
+using WCS_Helper.Mapper;
 
 namespace WCS_Api.Controllers
 {
@@ -22,6 +24,14 @@ namespace WCS_Api.Controllers
     {
         ToTesApiService service = new ToTesApiService();
         ToWmsApiService wmsApiService = new ToWmsApiService();
+
+        // nan_T 2026-12-19：TES 只发送数据，不等 WCS 处理结果。报文接收后立即回成功，业务入队后台串行处理。
+        private readonly TesBackgroundQueue _tesQueue;
+
+        public TESApiController(TesBackgroundQueue tesQueue)
+        {
+            _tesQueue = tesQueue;
+        }
         #region TES回调WCS接口
         /// <summary>
         /// 任务状态更新消息通知messageType=10
@@ -31,7 +41,7 @@ namespace WCS_Api.Controllers
         /// <returns>处理结果</returns>
         [HttpPost("GetMessageType10")]
         [InterfaceMessageLog("TES", "jsonInput")]
-        public async Task<IActionResult> GetMessageType10([FromBody] JObject jsonInput)
+        public IActionResult GetMessageType10([FromBody] JObject jsonInput)
         {
             try
             {
@@ -77,8 +87,9 @@ namespace WCS_Api.Controllers
                     return BadRequest(ToWcsPublicReturnValue.Error("参数反序列化失败"));
                 }
 
-                //发送给WCS
-                await service.receiveTask(parm, content);
+                //发送给WCS：先落库（防进程中断丢失），再入队后台处理，立即回 TES 成功
+                long pendingId = TesPendingMessageStore.Save("10", parm.MessageID.ToString(), jsonInput.ToString());
+                _tesQueue.Enqueue("GetMessageType10", () => service.receiveTask(parm, content), pendingId);
 
                 // 8. 返回成功响应
                 return Ok(ToWcsPublicReturnValue.Success("succ"));
@@ -96,7 +107,7 @@ namespace WCS_Api.Controllers
         /// <returns></returns>
         [HttpPost("GetMessageType50")]
         [InterfaceMessageLog("TES", "jsonInput")]
-        public async Task<IActionResult> GetMessageType50([FromBody] JObject jsonInput)
+        public IActionResult GetMessageType50([FromBody] JObject jsonInput)
         {
             try
             {
@@ -154,7 +165,9 @@ namespace WCS_Api.Controllers
                 {
                     return BadRequest(ToWcsPublicReturnValue.Error("参数反序列化失败"));
                 }
-                await service.receiveTaskPallent(parm, content);
+                // nan_T 2026-12-19：外检报文先落库，再入队后台处理，立即回 TES 成功，避免 WMS 申请/回退耗时时 TES 超时重发
+                long pendingId = TesPendingMessageStore.Save("50", parm.MessageID.ToString(), jsonInput.ToString());
+                _tesQueue.Enqueue("GetMessageType50", () => service.receiveTaskPallent(parm, content), pendingId);
                 // 10. 返回成功响应
                 return Ok(ToWcsPublicReturnValue.Success("succ"));
             }
@@ -171,7 +184,7 @@ namespace WCS_Api.Controllers
         /// <returns>处理结果</returns>
         [HttpPost("GetMessageType52")]
         [InterfaceMessageLog("TES", "jsonInput")]
-        public async Task<IActionResult> GetMessageType52([FromBody] JObject jsonInput)
+        public IActionResult GetMessageType52([FromBody] JObject jsonInput)
         {
             try
             {
@@ -218,7 +231,8 @@ namespace WCS_Api.Controllers
                     // nan_T 2026-12-15：保留 result.podID，52号外检失败且无条码时用于返回任务兜底
                     PodId = railContent.Result.PodId ?? string.Empty
                 };
-                await service.receiveTaskPallent(parm, content);
+                long pendingId = TesPendingMessageStore.Save("52", parm.MessageID.ToString(), jsonInput.ToString());
+                _tesQueue.Enqueue("GetMessageType52", () => service.receiveTaskPallent(parm, content), pendingId);
                 return Ok(ToWcsPublicReturnValue.Success("succ"));
             }
             catch (JsonException jsonEx)
@@ -234,7 +248,7 @@ namespace WCS_Api.Controllers
         /// <returns></returns>
         [HttpPost("GetMessageType61")]
         [InterfaceMessageLog("TES", "request")]
-        public async Task<IActionResult> GetMessageType61([FromBody] MessageType61Request request)
+        public IActionResult GetMessageType61([FromBody] MessageType61Request request)
         {
             // 本控制器没有[ApiController]，需要显式拦截JSON绑定和DTO校验错误。
             if (!ModelState.IsValid)
@@ -255,8 +269,9 @@ namespace WCS_Api.Controllers
 
             try
             {
-                //修改快照和数据库信息
-                await service.UpdateStationOperation(request.Content);
+                //修改快照和数据库信息：先落库再入队后台串行处理，立即回 TES 成功
+                long pendingId = TesPendingMessageStore.Save("61", "", JsonConvert.SerializeObject(request));
+                _tesQueue.Enqueue("GetMessageType61", () => service.UpdateStationOperation(request.Content), pendingId);
                 return Ok(ToWcsPublicReturnValue.Success("succ"));
             }
             catch (ArgumentException ex)
@@ -327,7 +342,7 @@ namespace WCS_Api.Controllers
         /// <returns></returns>
         [HttpPost("GetMessageType60")]
         [InterfaceMessageLog("TES", "jsonInput")]
-        public async Task<IActionResult> GetmessageType60([FromBody] JObject jsonInput)
+        public IActionResult GetmessageType60([FromBody] JObject jsonInput)
         {
             try
             {
@@ -357,7 +372,10 @@ namespace WCS_Api.Controllers
                 // 直接反序列化为目标参数对象
                 ToWcsPublicParameters parm = jsonInput.ToObject<ToWcsPublicParameters>();
                 MessageType60 content = contentToken.ToObject<MessageType60>();
-                await service.GetStationMess(content);
+                // 站点消息：先落库再入队后台处理（内部会补发拣选待下发任务），立即回 TES 成功
+                string tesMessageId = (jsonInput["messageID"] ?? jsonInput["messageId"])?.ToString() ?? "";
+                long pendingId = TesPendingMessageStore.Save("60", tesMessageId, jsonInput.ToString());
+                _tesQueue.Enqueue("GetMessageType60", () => service.GetStationMess(content), pendingId);
                 return Ok(ToWcsPublicReturnValue.Success("succ"));
 
             }

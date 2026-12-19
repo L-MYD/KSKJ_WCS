@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="KSKJ_WCS_Master/KSKJ_WCS_Master.csproj" />
+  <Project Path="WCS_Common/WCS_Common.csproj" />
+  <Project Path="WCS_Helper/WCS_Helper.csproj" />
+  <Project Path="WCS_IServices/WCS_IServices.csproj" />
+  <Project Path="WCS_Model/WCS_Model.csproj" />
+  <Project Path="WCS_Services/WCS_Services.csproj" />
+</Solution>

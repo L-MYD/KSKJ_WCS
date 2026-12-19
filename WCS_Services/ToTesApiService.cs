@@ -1342,9 +1342,25 @@ namespace WCS_Services
                         return;
                     }
                     //WriteLog($"接收到消息: StationCode={content.StationCode}, WMSstationName={StationNameModelCollection.DataList.FirstOrDefault(x => x.TesCheckName == content.StationCode).WmsStationName} ,");
-                    Stationstatus st = StationstatusCollection.DataList.FirstOrDefault(x => x.TesCheckName == content.StationCode && x.Status == "入库");
+                    // nan_T 2026-12-19：匹配入库站点时去掉两侧空格并兼容数字流向（12），
+                    // 快照落后于数据库时先强制刷新一次，仍找不到则在异常里带上当前实际配置，便于现场定位。
+                    string stationCodeKey = (content.StationCode ?? "").Trim();
+                    Stationstatus st = FindInboundStation(stationCodeKey);
                     if (st == null)
-                        throw new InvalidOperationException($"未找到入库站点: tescheckname={content.StationCode}, status=入库；请先由 WMS 调用 SetStationFlow 将该站点切换为入库流向（status=12）");
+                    {
+                        StationstatusCollection.Reload();
+                        st = FindInboundStation(stationCodeKey);
+                    }
+                    if (st == null)
+                    {
+                        string currentConfig = string.Join(" / ", StationstatusCollection.DataList
+                            .Where(x => (x.TesCheckName ?? "").Trim() == stationCodeKey || (x.StationCode ?? "").Trim() == stationCodeKey)
+                            .Select(x => $"站点={x.StationCode}, 检查点={x.TesCheckName}, 当前流向={x.Status}")
+                            .DefaultIfEmpty("stationstatus 中无该站点/检查点配置"));
+                        throw new InvalidOperationException(
+                            $"未找到入库站点: tescheckname={stationCodeKey}，当前配置: {currentConfig}；" +
+                            $"请先由 WMS 调用 SetStationFlow 将该站点切换为入库流向（status=12）");
+                    }
                     if (string.IsNullOrWhiteSpace(st.WmsStationName))
                         throw new InvalidOperationException($"外检站点{content.StationCode}未配置WMS申请点wmsstationname");
 
@@ -1470,8 +1486,8 @@ namespace WCS_Services
                         if (model.MessageType == 50 && failForklift != null)
                         {
                             Stationstatus failStationStatus = StationstatusCollection.DataList
-                                .FirstOrDefault(x => x.TesCheckName == failStation)
-                                ?? StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == failStation);
+                                .FirstOrDefault(x => (x.TesCheckName ?? "").Trim() == failStation)
+                                ?? StationstatusCollection.DataList.FirstOrDefault(x => (x.StationCode ?? "").Trim() == failStation);
                             string failPort = !string.IsNullOrWhiteSpace(failStationStatus?.WmsStationName)
                                 ? failStationStatus.WmsStationName
                                 : failStation;
@@ -1506,8 +1522,8 @@ namespace WCS_Services
                         try
                         {
                             Stationstatus backStation = StationstatusCollection.DataList
-                                .FirstOrDefault(x => x.TesCheckName == content.StationCode)
-                                ?? StationstatusCollection.DataList.FirstOrDefault(x => x.StationCode == content.StationCode);
+                                .FirstOrDefault(x => (x.TesCheckName ?? "").Trim() == (content.StationCode ?? "").Trim())
+                                ?? StationstatusCollection.DataList.FirstOrDefault(x => (x.StationCode ?? "").Trim() == (content.StationCode ?? "").Trim());
                             string outPort = !string.IsNullOrWhiteSpace(backStation?.WmsStationName)
                                 ? backStation.WmsStationName
                                 : content.StationCode;
@@ -1787,6 +1803,25 @@ namespace WCS_Services
         }
 
         /// <summary>接收 TES 的 61 号流向通知，先落库，再同步 GetStationFlow 使用的内存快照。</summary>
+        /// <summary>
+        /// nan_T 2026-12-19：查找入库站点。
+        /// 兼容 TES 编码两侧空格，以及库里存中文（入库）或 TES 数字流向（12）两种写法。
+        /// </summary>
+        private static Stationstatus FindInboundStation(string stationCode)
+        {
+            if (string.IsNullOrWhiteSpace(stationCode)) return null;
+            string key = stationCode.Trim();
+
+            return StationstatusCollection.DataList.FirstOrDefault(x =>
+            {
+                string checkName = (x.TesCheckName ?? "").Trim();
+                if (!string.Equals(checkName, key, StringComparison.OrdinalIgnoreCase)) return false;
+
+                string status = (x.Status ?? "").Trim();
+                return status == "入库" || status == "12";
+            });
+        }
+
         public Task UpdateStationOperation(MessageType61 content)
         {
             if (content == null || string.IsNullOrWhiteSpace(content.StationCode))

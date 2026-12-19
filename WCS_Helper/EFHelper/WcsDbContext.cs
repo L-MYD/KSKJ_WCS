@@ -40,6 +40,9 @@ public class WcsDbContext : DbContext
     // nan_T 2026-09-09：失败消息重发表（PLC 指令 / API 请求 自动重发）
     public DbSet<RetryMessage> RetryMessages { get; set; }
 
+    /// <summary>nan_T 2026-12-19：TES 消息待处理表（收到即落库、后台处理、重启续跑，确保消息不丢）</summary>
+    public DbSet<TesPendingMessage> TesPendingMessages { get; set; }
+
     /// <summary>当前使用的数据库类型（PostgreSQL / SqlServer / MySql），默认 MySql</summary>
     private DBType _dbType = DBType.MySql;
 
@@ -269,6 +272,23 @@ public class WcsDbContext : DbContext
         {
             entity.ToTable("StationName");
             entity.HasKey(e => e.WmsStationName); // WMS 站点名唯一
+        });
+
+        // nan_T 2026-12-19：TES 消息待处理表
+        modelBuilder.Entity<TesPendingMessage>(entity =>
+        {
+            entity.ToTable("tes_pending_message");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").UseIdentityColumn();
+            entity.Property(e => e.MessageType).HasColumnName("message_type");
+            entity.Property(e => e.MessageId).HasColumnName("message_id");
+            entity.Property(e => e.Payload).HasColumnName("payload");
+            entity.Property(e => e.Status).HasColumnName("status");
+            entity.Property(e => e.RetryCount).HasColumnName("retry_count");
+            entity.Property(e => e.LastError).HasColumnName("last_error");
+            entity.Property(e => e.CreateTime).HasColumnName("create_time");
+            entity.Property(e => e.UpdateTime).HasColumnName("update_time");
+            entity.HasIndex(e => e.Status).HasDatabaseName("IX_tes_pending_message_status");
         });
     }
 }

@@ -440,7 +440,7 @@ namespace WCS_Services
                         // 查询时将拣选口历史状态“出库”按“空闲”返回给 WMS。
                         Flow = SortingStationService.IsWmsStation(x.WmsStationName) && x.Status == "出库"
                             ? "空闲" : x.Status,
-                        IsEmergencyOutbound = x.IsEmergencyOutbound
+                        IsEmergencyOutbound = x.IsEmergencyOutbound ?? false
                     };
                 }).ToList();
 

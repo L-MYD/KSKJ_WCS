@@ -147,6 +147,20 @@ namespace WCS_Api.Services
                     _logger.LogError(ex, "tescorresponds_wms 表清理失败");
                 }
             }
+
+            // ---- TES 消息待处理表：只清理已处理完成的记录（待处理/死信保留） ----
+            try
+            {
+                int cleaned = WCS_Helper.Mapper.TesPendingMessageStore.CleanupProcessedBefore(now.AddDays(-7));
+                if (cleaned > 0)
+                {
+                    _logger.LogInformation("tes_pending_message 清理完成：删除 {N} 条已处理记录", cleaned);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "tes_pending_message 清理失败");
+            }
         }
 
         private Task CleanupFileLogsAsync(CancellationToken ct, string backupRoot, DateTime now)

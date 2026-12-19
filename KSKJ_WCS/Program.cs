@@ -198,6 +198,10 @@ builder.Services.AddWcsServices();
 // nan_T 2026-09-09：注册失败消息自动重发后台服务（定时扫描 retry_messages 表，重发失败的 API 请求 / PLC 指令）
 builder.Services.AddHostedService<WCS_Api.Services.RetryBackgroundService>();
 
+// nan_T 2026-12-19：TES 消息后台处理队列（接口收到即回 TES 成功，业务串行后台执行，避免 TES 超时重发）
+builder.Services.AddSingleton<WCS_Api.Services.TesBackgroundQueue>();
+builder.Services.AddHostedService<WCS_Api.Services.TesBackgroundWorker>();
+
 // nan_T 2026-11-12：注册日志/任务表超期自动备份清理后台服务（参考 GZNQ_WCS，每天 02:00 执行，启动时也执行一次）
 builder.Services.Configure<WCS_Api.Services.LogCleanupOptions>(builder.Configuration.GetSection("LogCleanup"));
 builder.Services.AddHostedService<WCS_Api.Services.LogCleanupBackgroundService>();
@@ -267,6 +271,9 @@ app.Use(async (context, next) =>
 });
 
 // 静态文件服务
+// nan_T 2026-12-16：现场 IIS 未安装 URL Rewrite/ARR，改为由后端直接托管前端（wwwroot），
+// 访问 http://<后端>:5080 即可同源打开前端页面，无需反向代理。
+app.UseDefaultFiles();
 app.UseStaticFiles();
 
 // 路由

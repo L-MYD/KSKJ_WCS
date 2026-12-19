@@ -293,7 +293,7 @@ namespace WCS_Helper.Mapper
             if (station.Status != expectedStatus)
                 throw new InvalidOperationException("站点状态已变化，请重新下发任务");
             // 再次检查数据库，拦截选站后被其他实例切为紧急模式的站点。
-            if (task.WmsTaskType == "拣选出库任务" && station.IsEmergencyOutbound)
+            if (task.WmsTaskType == "拣选出库任务" && station.IsEmergencyOutbound == true)
                 throw new InvalidOperationException("站点已切换为紧急出库口，请重新下发拣选任务");
             if (context.TescorrespondsWms.Any(t => t.WmsTaskID == task.WmsTaskID))
                 throw new InvalidOperationException("WMS任务已存在，请核对原任务");
@@ -763,10 +763,38 @@ namespace WCS_Helper.Mapper
         public static Stationstatus SaveStationFlow(string stationCode, string status)
         {
             using var context = CreateDbContext();
-            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
-            // 优先匹配站点编码，兼容 TES 使用入库检查点编码上报；不以旧状态作为查询条件。
-            var station = context.Stationstatus.SingleOrDefault(s => s.StationCode == stationCode)
-                ?? context.Stationstatus.SingleOrDefault(s => s.TesCheckName == stationCode);
+            // nan_T 2026-12-19：MySQL 下 Serializable 会加间隙锁，与 PLC 采集/任务更新并发时容易死锁，
+            // 表现为 TES 消息 61 偶发 HTTP 500“站点流向更新失败”。这里只更新单行，改用 ReadCommitted。
+            using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.ReadCommitted);
+
+            // nan_T 2026-12-19：stationstatus 允许站点编码/检查点编码重复配置，
+            // 原 SingleOrDefault 命中多条会抛 "Sequence contains more than one element" 直接导致 500，
+            // 改为取第一条并记录告警，避免配置重复把接口打挂。
+            var byStationCode = context.Stationstatus
+                .Where(s => s.StationCode == stationCode)
+                .OrderBy(s => s.Id)
+                .ToList();
+            if (byStationCode.Count > 1)
+            {
+                LogError("站点流向更新命中多条相同站点编码",
+                    $"stationCode={stationCode}, 命中{byStationCode.Count}条，仅更新第一条", null);
+            }
+
+            var station = byStationCode.FirstOrDefault();
+            if (station == null)
+            {
+                var byCheckName = context.Stationstatus
+                    .Where(s => s.TesCheckName == stationCode)
+                    .OrderBy(s => s.Id)
+                    .ToList();
+                if (byCheckName.Count > 1)
+                {
+                    LogError("站点流向更新命中多条相同检查点编码",
+                        $"stationCode={stationCode}, 命中{byCheckName.Count}条，仅更新第一条", null);
+                }
+                station = byCheckName.FirstOrDefault();
+            }
+
             if (station == null)
                 throw new KeyNotFoundException($"未配置TES站点或检查点: {stationCode}");
 

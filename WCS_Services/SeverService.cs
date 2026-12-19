@@ -711,6 +711,18 @@ namespace WCS_Services
         static readonly object _Locker = new object();// 用于初始化期间的线程安全锁对象
         static readonly object _DataLocker = new object();// 用于操作数据期间的线程安全锁对象
 
+        /// <summary>
+        /// nan_T 2026-12-19：强制丢弃内存快照，下次访问时重新从数据库加载。
+        /// 用于站点配置在服务启动后被修改、快照与数据库不一致时兜底刷新。
+        /// </summary>
+        public static void Reload()
+        {
+            lock (_Locker)
+            {
+                _DataList = null;
+            }
+        }
+
         /// <summary>串行保存流向，数据库成功后再同步快照，避免失败或并发回调造成两者不一致。</summary>
         public static void UpdateFlow(string stationCode, string status)
         {
